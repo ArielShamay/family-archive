@@ -24,6 +24,8 @@ export const Route = createRootRoute({
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      // Start the basemap handshake while the page is still parsing.
+      { rel: "preconnect", href: "https://basemaps.cartocdn.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Amatic+SC:wght@700&family=Rubik:wght@400;500;600;700&display=swap",

@@ -160,8 +160,13 @@ function PolicyTileLayer({ source, onFail }) {
     // Referer (the OSM tile policy requires one) even when the page around it is stricter.
     const layer = L.tileLayer(source.url, {
       attribution: source.attribution,
-      maxZoom: 19,
       minZoom: 2,
+      // Album pins never need street-level detail. Above 17 the same tile is scaled up, so
+      // zooming right in costs no extra downloads, and keepBuffer 1 keeps a smaller ring
+      // of tiles around the view (fewer requests while panning).
+      maxNativeZoom: 17,
+      maxZoom: 17,
+      keepBuffer: 1,
       referrerPolicy: "origin",
     });
     // Leaflet can still run a queued zoom frame on a layer it has already detached
