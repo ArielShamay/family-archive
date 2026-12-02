@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { MapContainer, TileLayer, Marker, AttributionControl, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, AttributionControl, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { ISRAEL_VIEW, OSM_ATTRIBUTION, TILE_URL } from "@/lib/mapConfig";
@@ -29,6 +29,11 @@ function LongPress({ onPick }) {
   const map = useMap();
   const handler = useRef(onPick);
   handler.current = onPick;
+
+  // A plain click or tap drops the pin too, which is what desktop users expect.
+  useMapEvents({
+    click: (e) => handler.current(e.latlng.lat, e.latlng.lng),
+  });
 
   useEffect(() => {
     const el = map.getContainer();

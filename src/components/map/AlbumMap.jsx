@@ -10,7 +10,9 @@ const pinIcon = (url, count, selected) =>
   L.divIcon({
     className: "fa-pin-wrap",
     html: `<div class="fa-pin${selected ? " is-selected" : ""}">${
-      url ? `<img src="${esc(url)}" alt="" />` : `<span class="fa-pin-empty"></span>`
+      url
+        ? `<img src="${esc(url)}" alt="" />`
+        : `<span class="fa-pin-empty"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5" fill="currentColor" stroke="none"/><path d="M21 16l-5-5-6 6"/></svg></span>`
     }${count > 0 ? `<b>${count > 999 ? "999+" : count}</b>` : ""}</div>`,
     iconSize: [44, 44],
     iconAnchor: [22, 22],
