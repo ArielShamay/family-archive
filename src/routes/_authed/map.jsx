@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Globe2, MapPin, Map as MapIcon } from "lucide-react";
 import { getMapAlbums, getSignedUrls } from "@/lib/server-fns";
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authed/map")({
 });
 
 const quickBtn =
-  "flex h-11 items-center gap-1.5 rounded-md border bg-card px-3 text-[15px] font-medium shadow-float hover:bg-secondary";
+  "glass flex h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-medium hover:brightness-[1.03]";
 
 function MapPage() {
   const { album: focusId } = Route.useSearch();
@@ -86,13 +86,13 @@ function MapPage() {
   return (
     <div className="py-4">
       <div className="mb-3 flex items-end justify-between gap-3">
-        <h1 className="font-heading text-[26px] font-bold lg:text-[32px]">מפה</h1>
+        <h1 className="font-display text-[30px] font-semibold lg:text-[40px]">מפה</h1>
         <span className="text-sm text-muted-foreground">
           {visiblePins.length === 1 ? "מקום אחד" : `${visiblePins.length} מקומות`}
         </span>
       </div>
 
-      <div className="relative h-[58dvh] min-h-[360px] overflow-hidden rounded-lg border bg-secondary lg:h-[calc(100dvh-260px)]">
+      <div className="relative h-[58dvh] min-h-[360px] overflow-hidden rounded-3xl border border-border/60 bg-secondary shadow-polaroid lg:h-[calc(100dvh-260px)]">
         <ClientOnly fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
           <Suspense fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
             <AlbumMap pins={visiblePins} selectedId={selectedId} view={view} onSelect={setSelectedId} />
@@ -125,10 +125,16 @@ function MapPage() {
 
         {!isPending && pins.length === 0 && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-            <div className="pointer-events-auto max-w-sm rounded-lg border bg-card p-5 text-center shadow-float">
-              <MapIcon className="mx-auto mb-2 h-6 w-6 text-primary" />
-              <p className="font-heading text-lg font-bold">עוד אין מקומות על המפה</p>
-              <p className="mt-1 text-sm text-muted-foreground">כשתשייך מקום לאלבום, הוא יופיע כאן.</p>
+            <div className="pointer-events-auto max-w-sm rounded-3xl glass-strong p-6 text-center shadow-glass">
+              <span className="floaty mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-golden-hour text-ink shadow-sun">
+                <MapIcon className="h-7 w-7" />
+              </span>
+              <p className="font-display text-[21px] font-semibold leading-tight">בואו נצמיד את הזיכרון הראשון למפה</p>
+              <p className="mt-1.5 text-sm text-muted-foreground">פותחים אלבום, מוסיפים מקום, והוא מופיע כאן כסיכה.</p>
+              <Link to="/" className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-golden-hour px-5 font-semibold text-ink shadow-sun">
+                <MapPin className="h-4 w-4" />
+                לאלבומים
+              </Link>
             </div>
           </div>
         )}
