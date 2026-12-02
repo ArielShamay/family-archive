@@ -298,14 +298,20 @@
 /* ============================================================
    Map pins + warm tiles
    ============================================================ */
-/* The basemap is pale and quiet; this only warms it a little so it sits in the sand palette. */
+/* Land sits warm and sandy, water stays blue, roads fade to a quiet grey. */
 .leaflet-tile-pane {
-  filter: sepia(0.14) saturate(0.85) brightness(1.01);
+  filter: sepia(0.24) saturate(1.2) brightness(1.01) contrast(0.96);
 }
 .dark .leaflet-tile-pane {
-  filter: sepia(0.12) saturate(0.7) brightness(0.52) contrast(1.02);
+  filter: sepia(0.14) saturate(0.95) brightness(0.5) contrast(1.04);
 }
-.fa-pin-wrap { background: transparent; border: 0; }
+.fa-pin-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+}
 .fa-pin {
   position: relative;
   display: flex;
@@ -368,6 +374,25 @@
   box-shadow: 0 0 0 6px rgba(255, 182, 46, 0.18), 0 8px 20px rgba(42, 31, 23, 0.25);
 }
 .fa-cluster.is-selected { box-shadow: 0 0 0 4px hsl(var(--coral)), 0 8px 20px rgba(42, 31, 23, 0.3); }
+/* An area with covers: a strip of album thumbnails and how many albums sit there. */
+.fa-cluster.fa-cluster-media {
+  width: auto;
+  height: 42px;
+  gap: 0;
+  padding: 0 11px 0 5px;
+  border-radius: 9999px;
+}
+.fa-cluster-media img {
+  width: 30px;
+  height: 30px;
+  margin-inline-start: -9px;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  object-fit: cover;
+  box-shadow: 0 1px 3px rgba(42, 31, 23, 0.25);
+}
+.fa-cluster-media img:first-child { margin-inline-start: 0; }
+.fa-cluster-media b { margin-inline-start: 7px; font-size: 14px; line-height: 1; }
 /* Album pins stay still while the user zooms. Native dragging needs no React updates. */
 .album-map .fa-pin, .album-map .fa-pin::after { animation: none; }
 @keyframes pin-drop {

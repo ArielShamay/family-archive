@@ -9,6 +9,7 @@ import { ISRAEL_VIEW, OSM_COPYRIGHT_URL, WORLD_VIEW } from "@/lib/mapConfig";
 import MapSearchBox from "@/components/map/MapSearchBox";
 import YearRangeSlider from "@/components/map/YearRangeSlider";
 import AlbumMapSheet from "@/components/map/AlbumMapSheet";
+import MapAreaSheet from "@/components/map/MapAreaSheet";
 import { Skeleton } from "@/components/ui/skeleton";
 // Loaded with the route, so the map's own styles are already applied when it mounts.
 import "leaflet/dist/leaflet.css";
@@ -35,6 +36,7 @@ function MapPage() {
   });
 
   const [selectedId, setSelectedId] = useState(null);
+  const [areaIds, setAreaIds] = useState(null);
   const [range, setRange] = useState(null);
   const [view, setView] = useState(null);
   const [searchedPlace, setSearchedPlace] = useState(null);
@@ -77,6 +79,22 @@ function MapPage() {
   const selectedPin = pins.find((p) => p.id === selectedId) || null;
   const subAlbums = selected ? albums.filter((a) => a.parent_album_id === selected.id) : [];
 
+  // Albums of the area whose cluster was tapped, with the cover and count the map already shows.
+  const areaAlbums = useMemo(() => {
+    if (!areaIds) return [];
+    return areaIds
+      .map((id) => {
+        const album = albums.find((a) => a.id === id);
+        if (!album) return null;
+        return {
+          ...album,
+          cover_url: covers[album.cover_photo_id] || null,
+          count: pins.find((p) => p.id === id)?.count ?? album.photo_count,
+        };
+      })
+      .filter(Boolean);
+  }, [areaIds, albums, covers, pins]);
+
   const goTo = (target) => setView({ ...target, ts: Date.now() });
 
   const focusAlbum = (id) => {
@@ -88,15 +106,22 @@ function MapPage() {
       parent = albums.find((a) => a.id === parent.parent_album_id);
     }
     setSearchedPlace(null);
+    setAreaIds(null);
     if (pin) { setRange(null); goTo({ lat: pin.lat, lng: pin.lng, zoom: 13 }); }
     setSelectedId(id);
   };
+  const openArea = (areaPins) => {
+    setSelectedId(null);
+    setSearchedPlace(null);
+    setAreaIds(areaPins.map((p) => p.id));
+  };
   const focusPlace = (place) => {
     setSelectedId(null);
+    setAreaIds(null);
     setSearchedPlace(place);
     goTo({ lat: place.lat, lng: place.lng, zoom: 12 });
   };
-  const overview = (target) => { setSelectedId(null); setSearchedPlace(null); goTo(target); };
+  const overview = (target) => { setSelectedId(null); setAreaIds(null); setSearchedPlace(null); goTo(target); };
 
   // Arriving from an album screen: centre on it and open its card.
   useEffect(() => {
@@ -119,7 +144,14 @@ function MapPage() {
       <div className="relative isolate h-[58vh] min-h-[360px] overflow-hidden rounded-3xl border border-border/60 bg-secondary shadow-polaroid lg:h-[calc(100vh-260px)]">
         <ClientOnly fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
           <Suspense fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
-            <AlbumMap pins={visiblePins} selectedId={selectedId} view={view} onSelect={focusAlbum} searchedPlace={searchedPlace} />
+            <AlbumMap
+              pins={visiblePins}
+              selectedId={selectedId}
+              view={view}
+              onSelect={focusAlbum}
+              onCluster={openArea}
+              searchedPlace={searchedPlace}
+            />
           </Suspense>
         </ClientOnly>
 
@@ -154,6 +186,12 @@ function MapPage() {
               subAlbums={subAlbums}
               onClose={() => setSelectedId(null)}
             />
+          </div>
+        )}
+
+        {!selected && areaAlbums.length > 0 && (
+          <div className="fixed inset-x-3 bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom)+16px)] z-30 lg:absolute lg:inset-x-auto lg:bottom-4 lg:right-4 lg:w-[380px]">
+            <MapAreaSheet albums={areaAlbums} onPick={focusAlbum} onClose={() => setAreaIds(null)} />
           </div>
         )}
       </div>

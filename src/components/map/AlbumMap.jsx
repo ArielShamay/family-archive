@@ -21,13 +21,23 @@ const pinIcon = (url, count, selected) =>
     iconAnchor: [22, 22],
   });
 
-const clusterIcon = (count, selected) =>
-  L.divIcon({
+// A cluster is an area: it shows the covers of the albums there and how many albums sit in it.
+const clusterIcon = (group, selected) => {
+  const covers = group.pins.map((pin) => pin.cover_url).filter(Boolean).slice(0, 3);
+  const label = group.count > 999 ? "999+" : group.count;
+  const html = covers.length
+    ? `<div class="fa-cluster fa-cluster-media${selected ? " is-selected" : ""}">${covers
+        .map((url) => `<img src="${esc(url)}" alt="" />`)
+        .join("")}<b>${label}</b></div>`
+    : `<div class="fa-cluster${selected ? " is-selected" : ""}">${label}</div>`;
+  const width = covers.length ? 46 + covers.length * 21 + (label.length - 1) * 7 : 46;
+  return L.divIcon({
     className: "fa-pin-wrap",
-    html: `<div class="fa-cluster${selected ? " is-selected" : ""}">${count}</div>`,
-    iconSize: [46, 46],
-    iconAnchor: [23, 23],
+    html,
+    iconSize: [width, covers.length ? 42 : 46],
+    iconAnchor: [width / 2, covers.length ? 21 : 23],
   });
+};
 
 // Groups pins that land in the same 78px cell at the current zoom.
 function clusterPins(pins, map, zoom) {
@@ -50,12 +60,13 @@ function clusterPins(pins, map, zoom) {
         lat: list.reduce((s, p) => s + p.lat, 0) / list.length,
         lng: list.reduce((s, p) => s + p.lng, 0) / list.length,
         count: list.length,
+        pins: list,
       });
   }
   return groups;
 }
 
-function PinLayer({ pins, selectedId, onSelect }) {
+function PinLayer({ pins, selectedId, onSelect, onCluster }) {
   const map = useMap();
   const [zoom, setZoom] = useState(() => map.getZoom());
   useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
@@ -68,8 +79,9 @@ function PinLayer({ pins, selectedId, onSelect }) {
         <Marker
           key={group.key}
           position={[group.lat, group.lng]}
-          icon={clusterIcon(group.count)}
-          eventHandlers={{ click: () => map.setView([group.lat, group.lng], Math.min(zoom + 2, 17), { animate: false }) }}
+          icon={clusterIcon(group, group.pins.some((pin) => pin.id === selectedId))}
+          zIndexOffset={500}
+          eventHandlers={{ click: () => onCluster(group.pins) }}
         />
       );
     }
@@ -87,7 +99,7 @@ function PinLayer({ pins, selectedId, onSelect }) {
   });
 }
 
-export default function AlbumMap({ pins, selectedId, view, onSelect, searchedPlace }) {
+export default function AlbumMap({ pins, selectedId, view, onSelect, onCluster, searchedPlace }) {
   const initial = useMemo(
     () => ({
       center: [view?.lat ?? ISRAEL_VIEW.lat, view?.lng ?? ISRAEL_VIEW.lng],
@@ -115,7 +127,7 @@ export default function AlbumMap({ pins, selectedId, view, onSelect, searchedPla
       <MapTiles />
       <ZoomControl position="bottomleft" />
       <AttributionControl position="bottomleft" prefix={false} />
-      <PinLayer pins={pins} selectedId={selectedId} onSelect={onSelect} />
+      <PinLayer pins={pins} selectedId={selectedId} onSelect={onSelect} onCluster={onCluster} />
       <SearchedPlaceMarker place={searchedPlace} />
       <MapViewport view={view} />
     </MapContainer>

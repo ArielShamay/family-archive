@@ -31,7 +31,8 @@ export async function serveMapTile(request, params) {
   if (![params.z, params.x, params.y].every((v) => /^\d{1,6}$/.test(v))) return new Response(null, { status: 400 });
   const [z, x, y] = [params.z, params.x, params.y].map(Number);
   if (z < 2 || z > 17 || x >= 2 ** z || y >= 2 ** z) return new Response(null, { status: 400 });
-  const upstream = await fetch(`https://basemaps.cartocdn.com/rastertiles/light_all/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}`, {
+  // Voyager: blue water, warm land, light roads — the palette the family map is tinted from.
+  const upstream = await fetch(`https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png?key=${encodeURIComponent(key)}`, {
     signal: AbortSignal.timeout(8000),
   });
   if (!upstream.ok || !upstream.headers.get("content-type")?.startsWith("image/")) {
