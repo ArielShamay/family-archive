@@ -20,7 +20,7 @@ export function ResetPasswordPage() {
     e.preventDefault();
     setError("");
     if (password !== confirm) {
-      setError("Passwords do not match");
+      setError("הסיסמאות לא תואמות");
       return;
     }
     setBusy(true);
@@ -37,38 +37,38 @@ export function ResetPasswordPage() {
     return (
       <AuthLayout
         icon={AlertTriangle}
-        title="Invalid reset link"
-        subtitle="This password reset link is missing or invalid"
+        title="הקישור לא תקין"
+        subtitle="קישור האיפוס חסר או פג תוקף"
         footer={
           <Link to="/forgot-password" className="font-medium text-primary hover:underline">
-            Request a new link
+            בקשת קישור חדש
           </Link>
         }
       >
-        <p className="text-center text-sm text-foreground">The link you used appears to be incomplete. Please request a new password reset email.</p>
+        <p className="text-center text-sm text-foreground">נראה שהקישור לא שלם. בקשו אימייל איפוס חדש.</p>
       </AuthLayout>
     );
   }
   return (
-    <AuthLayout icon={Lock} title="New password" subtitle="Enter your new password below">
+    <AuthLayout icon={Lock} title="סיסמה חדשה" subtitle="בחרו סיסמה חדשה">
       <AuthError>{error}</AuthError>
       <form onSubmit={submit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="reset-password">New password</Label>
+          <Label htmlFor="reset-password">סיסמה חדשה</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input id="reset-password" type="password" autoComplete="new-password" autoFocus placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="h-12 pl-10" required />
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="reset-confirm">Confirm password</Label>
+          <Label htmlFor="reset-confirm">אימות סיסמה</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input id="reset-confirm" type="password" autoComplete="new-password" placeholder="••••••••" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="h-12 pl-10" required />
           </div>
         </div>
-        <SubmitButton busy={busy} busyLabel="Resetting...">
-          Reset password
+        <SubmitButton busy={busy} busyLabel="מאפס...">
+          איפוס סיסמה
         </SubmitButton>
       </form>
     </AuthLayout>

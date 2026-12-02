@@ -31,7 +31,7 @@ function RootComponent() {
   return (
     <AuthProvider>
       <Outlet />
-      <Toaster />
+      <Toaster position="bottom-center" dir="rtl" offset={88} />
     </AuthProvider>
   );
 }

@@ -1,0 +1,56 @@
+import { useEffect } from "react";
+import { Outlet, createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AuthGateError, requireSignedIn } from "@/components/auth/AuthGate";
+import { useAuth } from "@/lib/AuthContext";
+import { ensureMembership } from "@/lib/server-fns";
+import { onUploadsCommitted } from "@/lib/uploadQueue";
+import { useAvatarUrl } from "@/lib/queries";
+import AppShell from "@/components/layout/AppShell";
+import UploadPanel from "@/components/upload/UploadPanel";
+import WelcomeFlow from "@/components/onboarding/WelcomeFlow";
+
+export const Route = createFileRoute("/_authed")({
+  ssr: false,
+  beforeLoad: requireSignedIn,
+  errorComponent: AuthGateError,
+  component: AuthedLayout,
+});
+
+function AuthedLayout() {
+  const ctx = Route.useRouteContext();
+  const auth = useAuth();
+  const me = auth.user || ctx.user;
+  const qc = useQueryClient();
+  const avatarUrl = useAvatarUrl(me?.avatar_uri);
+
+  // Applies the family role from the invitation on first sign-in.
+  useQuery({
+    queryKey: ["membership", me?.id],
+    queryFn: async () => {
+      const r = await ensureMembership();
+      if (r.changed) await auth.refresh();
+      return r;
+    },
+    staleTime: Infinity,
+  });
+
+  useEffect(
+    () =>
+      onUploadsCommitted(() => {
+        qc.invalidateQueries({ queryKey: ["albums"] });
+        qc.invalidateQueries({ queryKey: ["media"] });
+      }),
+    [qc],
+  );
+
+  return (
+    <>
+      <AppShell user={{ ...me, avatar_url: avatarUrl }}>
+        <Outlet />
+      </AppShell>
+      <UploadPanel />
+      {me && !me.onboarded && <WelcomeFlow user={me} onDone={() => auth.refresh()} />}
+    </>
+  );
+}
