@@ -102,7 +102,17 @@ function MapSizer() {
   const map = useMap();
   useEffect(() => {
     const container = map.getContainer();
-    const fix = () => map.invalidateSize({ animate: false });
+    // Re-measuring during a zoom animation leaves Leaflet animating a dropped layer, so only
+    // act when the box really changed size.
+    const last = { w: 0, h: 0 };
+    const fix = () => {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (!w || !h || (w === last.w && h === last.h)) return;
+      last.w = w;
+      last.h = h;
+      map.invalidateSize({ animate: false });
+    };
     fix();
     const timer = setTimeout(fix, 200);
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fix) : null;
@@ -119,10 +129,19 @@ function MapSizer() {
 
 function ViewController({ view }) {
   const map = useMap();
+  const key = view ? `${view.lat.toFixed(4)}:${view.lng.toFixed(4)}:${view.zoom ?? ""}:${view.ts ?? ""}` : "";
+  const applied = useRef("");
+
   useEffect(() => {
-    if (!view) return;
+    if (!view || key === applied.current) return;
+    // Before the container is measured a fly has nothing to animate on.
+    if (!map.getSize().x) return;
+    applied.current = key;
+    // Already there (opening straight onto a pin): no animation needed.
+    if (map.getCenter().equals([view.lat, view.lng], 1e-4) && (view.zoom == null || map.getZoom() === view.zoom)) return;
+    map.stop();
     map.flyTo([view.lat, view.lng], view.zoom ?? map.getZoom(), { duration: 0.8 });
-  }, [map, view]);
+  }, [map, key, view]);
   return null;
 }
 
@@ -145,6 +164,13 @@ function PolicyTileLayer({ source, onFail }) {
       minZoom: 2,
       referrerPolicy: "origin",
     });
+    // Leaflet can still run a queued zoom frame on a layer it has already detached
+    // ("Cannot read properties of null (reading 'project')"); a detached layer has no levels.
+    const updateLevels = layer._updateLevels;
+    layer._updateLevels = function guarded() {
+      if (!this._map) return this;
+      return updateLevels.call(this);
+    };
     layer.on("tileerror", () => {
       errors += 1;
       if (errors === 3) failRef.current?.();
@@ -152,7 +178,8 @@ function PolicyTileLayer({ source, onFail }) {
     layer.addTo(map);
     return () => {
       layer.off();
-      layer.remove();
+      // Removing a layer the map no longer owns (or is mid-animation on) is what throws.
+      if (layer._map) layer.remove();
     };
   }, [map, source.url, source.attribution]);
 

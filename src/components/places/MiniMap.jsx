@@ -19,7 +19,9 @@ function Recenter({ lat, lng }) {
     if (last.current && Math.abs(last.current.lat - lat) < 1e-6 && Math.abs(last.current.lng - lng) < 1e-6) return;
     last.current = { lat, lng };
     const target = L.latLng(lat, lng);
-    if (!map.getBounds().pad(-0.25).contains(target)) map.setView(target, Math.max(map.getZoom(), 11));
+    // Never animate this small map: it can unmount mid-zoom (inside a sheet), which leaves
+    // Leaflet animating a layer it has already dropped.
+    if (!map.getBounds().pad(-0.25).contains(target)) map.setView(target, Math.max(map.getZoom(), 11), { animate: false });
   }, [map, lat, lng]);
   return null;
 }
