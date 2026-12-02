@@ -298,11 +298,12 @@
 /* ============================================================
    Map pins + warm tiles
    ============================================================ */
+/* The basemap is pale and quiet; this only warms it a little so it sits in the sand palette. */
 .leaflet-tile-pane {
-  filter: sepia(0.25) saturate(1.2) hue-rotate(-8deg) brightness(1.03);
+  filter: sepia(0.14) saturate(0.85) brightness(1.01);
 }
 .dark .leaflet-tile-pane {
-  filter: sepia(0.18) saturate(0.95) hue-rotate(-10deg) brightness(0.72) contrast(1.05);
+  filter: sepia(0.12) saturate(0.7) brightness(0.52) contrast(1.02);
 }
 .fa-pin-wrap { background: transparent; border: 0; }
 .fa-pin {
