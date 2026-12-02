@@ -1,0 +1,194 @@
+{
+  "name": "Album",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Album name"
+    },
+    "parent_album_id": {
+      "type": "string",
+      "description": "Parent album id. Empty = top-level album"
+    },
+    "description": {
+      "type": "string"
+    },
+    "cover_media_id": {
+      "type": "string",
+      "description": "Cover chosen by a person"
+    },
+    "auto_cover_media_id": {
+      "type": "string",
+      "description": "Default cover: earliest family-visible photo (maintained by server)"
+    },
+    "cover_thumbhash": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "place",
+        "event",
+        "period",
+        "person",
+        "other"
+      ],
+      "enumColors": [
+        "blue",
+        "pink",
+        "purple",
+        "yellow",
+        "gray"
+      ],
+      "default": "other"
+    },
+    "place_name": {
+      "type": "string"
+    },
+    "lat": {
+      "type": "number"
+    },
+    "lng": {
+      "type": "number"
+    },
+    "location_inherited": {
+      "type": "boolean",
+      "default": false
+    },
+    "date_start": {
+      "type": "string",
+      "format": "date"
+    },
+    "date_end": {
+      "type": "string",
+      "format": "date"
+    },
+    "dates_manual": {
+      "type": "boolean",
+      "default": false
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "family",
+        "selected",
+        "private"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "family"
+    },
+    "allowed_emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "effective_visibility": {
+      "type": "string",
+      "enum": [
+        "family",
+        "selected",
+        "private"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "description": "Computed by the server from this album and its parent chain",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "effective_viewers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "photo_count": {
+      "type": "number",
+      "default": 0
+    },
+    "last_activity_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.effective_visibility": "family"
+        },
+        {
+          "data.effective_viewers": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.family_role": "contributor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

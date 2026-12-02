@@ -9,8 +9,11 @@ export default {
   		opacity: Object.fromEntries(Array.from({ length: 101 }, (_, i) => [i, `${i / 100}`])),
   		borderRadius: {
   			lg: 'var(--radius)',
-  			md: 'calc(var(--radius) - 2px)',
-  			sm: 'calc(var(--radius) - 4px)'
+  			md: '10px',
+  			sm: '6px'
+  		},
+  		boxShadow: {
+  			float: '0 4px 12px rgba(31,27,22,0.08)'
   		},
   		colors: {
   			background: 'hsl(var(--background))',

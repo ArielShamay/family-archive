@@ -12,8 +12,9 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Base44 App" },
-      { name: "description", content: "A full-stack Base44 app built with TanStack Start." },
+      { title: "הארכיון המשפחתי" },
+      { name: "description", content: "ארכיון התמונות הפרטי של המשפחה" },
+      { name: "theme-color", content: "#FAF8F5" },
     ],
     // No icon link: the platform adds the app's logo when serving.
     links: [
@@ -38,7 +39,7 @@ function RootComponent() {
 // The document. There is no index.html: the server renders <html> from here.
 function RootDocument({ children }) {
   return (
-    <html lang="en">
+    <html lang="he" dir="rtl">
       <head>
         <HeadContent />
       </head>

@@ -1,0 +1,37 @@
+{
+  "name": "User",
+  "type": "object",
+  "properties": {
+    "display_name": {
+      "type": "string",
+      "description": "Name used inside the family"
+    },
+    "avatar_uri": {
+      "type": "string",
+      "description": "Private file uri of the avatar"
+    },
+    "onboarded": {
+      "type": "boolean",
+      "default": false
+    },
+    "family_role": {
+      "type": "string",
+      "enum": [
+        "contributor",
+        "viewer"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "description": "Set by the server from the invitation or by an admin",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "name": "MediaItem",
+  "type": "object",
+  "properties": {
+    "album_id": {
+      "type": "string"
+    },
+    "extra_album_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "file_uri_original": {
+      "type": "string"
+    },
+    "file_uri_display": {
+      "type": "string",
+      "description": "Max 1600px long edge"
+    },
+    "file_uri_thumb": {
+      "type": "string",
+      "description": "Max 480px long edge, for the grid"
+    },
+    "thumbhash": {
+      "type": "string"
+    },
+    "width": {
+      "type": "number"
+    },
+    "height": {
+      "type": "number"
+    },
+    "mime_type": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "number"
+    },
+    "is_video": {
+      "type": "boolean",
+      "default": false
+    },
+    "original_name": {
+      "type": "string"
+    },
+    "sha256": {
+      "type": "string"
+    },
+    "dhash": {
+      "type": "string"
+    },
+    "taken_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "taken_at_source": {
+      "type": "string",
+      "enum": [
+        "exif",
+        "manual",
+        "ai",
+        "upload"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "purple",
+        "gray"
+      ]
+    },
+    "gps_lat": {
+      "type": "number"
+    },
+    "gps_lng": {
+      "type": "number"
+    },
+    "caption": {
+      "type": "string"
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "inherit",
+        "family",
+        "selected",
+        "private"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "inherit"
+    },
+    "allowed_emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "effective_visibility": {
+      "type": "string",
+      "enum": [
+        "family",
+        "selected",
+        "private"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "effective_viewers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "album_id"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.effective_visibility": "family"
+        },
+        {
+          "data.effective_viewers": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.family_role": "contributor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
