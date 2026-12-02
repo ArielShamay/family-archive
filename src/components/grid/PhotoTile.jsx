@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { Check, Lock, Play } from "lucide-react";
+import { Check, Play } from "lucide-react";
 import { useSignedUrl } from "@/lib/signedUrls";
 import { hashToDataUrl } from "@/lib/thumbhashUrl";
+import { VisibilityLock } from "@/components/sharing/VisibilityInfo";
 import { cn } from "@/lib/utils";
 
 export default function PhotoTile({ item, style, selected, selecting, onOpen, onToggle, onLongPress }) {
@@ -66,13 +67,17 @@ export default function PhotoTile({ item, style, selected, selecting, onOpen, on
             <Play className="h-4 w-4 fill-current" />
           </span>
         )}
-        {restricted && (
-          <span className="absolute bottom-1.5 right-1.5 h-6 w-6 rounded-full bg-black/55 text-white flex items-center justify-center">
-            <Lock className="h-3.5 w-3.5" />
-          </span>
-        )}
         {selected && <span className="absolute inset-0 ring-4 ring-inset ring-primary bg-primary/15" />}
       </button>
+      {restricted && (
+        <VisibilityLock
+          visibility={item.effective_visibility}
+          emails={item.effective_viewers}
+          title={item.caption || item.original_name || "תמונה"}
+          tone="dark"
+          className="absolute bottom-1.5 right-1.5 z-10 h-6 w-6 justify-center [&_svg]:h-3.5 [&_svg]:w-3.5"
+        />
+      )}
       <button
         type="button"
         onClick={() => onToggle(item)}

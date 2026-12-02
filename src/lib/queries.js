@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { getAlbumPhotos, listFamily } from "@/lib/server-fns";
+import { getAlbumMeta, getAlbumPhotos, listFamily, unreadNotifications } from "@/lib/server-fns";
 
 const SORTS = { activity: "-last_activity_at", name: "name", date: "date_start" };
 
@@ -42,6 +42,36 @@ export const useAvatarUrl = (uri) =>
     enabled: !!uri,
     staleTime: 50 * 60 * 1000,
   }).data;
+
+// Per-viewer counts and covers: never the global number, never a cover the viewer cannot open.
+export const useAlbumMeta = (albumIds = []) => {
+  const key = albumIds.join(",");
+  return useQuery({
+    queryKey: ["albums", "meta", key],
+    queryFn: async () => {
+      const chunks = [];
+      for (let i = 0; i < albumIds.length; i += 60) chunks.push(albumIds.slice(i, i + 60));
+      const parts = await Promise.all(chunks.map((ids) => getAlbumMeta({ data: { albumIds: ids } }).then((r) => r.meta)));
+      return Object.assign({}, ...parts);
+    },
+    enabled: albumIds.length > 0,
+    staleTime: 60 * 1000,
+  }).data;
+};
+
+export const useCircles = () =>
+  useQuery({
+    queryKey: ["circles"],
+    queryFn: () => base44.entities.Circle.list({ sort: "name", limit: 100 }).then((p) => p.items),
+    staleTime: 5 * 60 * 1000,
+  });
+
+export const useUnreadNotifications = () =>
+  useQuery({
+    queryKey: ["notifications", "unread"],
+    queryFn: () => unreadNotifications().then((r) => r.count),
+    staleTime: 60 * 1000,
+  }).data || 0;
 
 export const canContribute = (u) => u?.role === "admin" || u?.family_role === "contributor";
 export const canEdit = (u, rec) => u?.role === "admin" || (!!rec && rec.created_by_id === u?.id);

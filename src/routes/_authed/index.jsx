@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { FolderPlus, Plus } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
-import { canContribute, useTopAlbums } from "@/lib/queries";
+import { canContribute, useAlbumMeta, useTopAlbums } from "@/lib/queries";
 import AlbumCard from "@/components/albums/AlbumCard";
 import AlbumGridSkeleton from "@/components/albums/AlbumGridSkeleton";
 import AlbumFormSheet from "@/components/albums/AlbumFormSheet";
@@ -20,6 +20,7 @@ function AlbumsHome() {
   const [sort, setSort] = useState("activity");
   const [open, setOpen] = useState(false);
   const { data, isPending } = useTopAlbums(sort);
+  const meta = useAlbumMeta((data || []).map((a) => a.id));
   const canAdd = canContribute(user);
 
   return (
@@ -58,7 +59,7 @@ function AlbumsHome() {
         />
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-x-4 gap-y-6">
-          {data.map((a) => <AlbumCard key={a.id} album={a} />)}
+          {data.map((a) => <AlbumCard key={a.id} album={a} meta={meta?.[a.id]} />)}
         </div>
       )}
 

@@ -98,7 +98,15 @@
       "type": "array",
       "items": {
         "type": "string"
-      }
+      },
+      "description": "Resolved emails of everyone who may see it"
+    },
+    "allowed_circle_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Circles used in the share, kept so a circle change can be applied later"
     },
     "effective_visibility": {
       "type": "string",

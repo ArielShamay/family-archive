@@ -1,17 +1,18 @@
-import { FolderPlus, ImagePlus, Lock, MapPin, MoreHorizontal, Pencil, Image as ImageIcon, Trash2, Users } from "lucide-react";
+import { Copy, FolderPlus, ImagePlus, MapPin, MoreHorizontal, Pencil, Image as ImageIcon, Trash2, Users } from "lucide-react";
 import { useSignedUrl } from "@/lib/signedUrls";
 import { hashToDataUrl } from "@/lib/thumbhashUrl";
+import { VisibilityLock } from "@/components/sharing/VisibilityInfo";
 import { VIS_LABEL } from "@/lib/format";
 import { yearsRange } from "@/components/albums/AlbumCard";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-export default function AlbumHeader({ album, parent, canAdd, canManage, onAction, onPlace }) {
-  const url = useSignedUrl(album.cover_media_id || album.auto_cover_media_id, "thumb");
-  const bg = url || hashToDataUrl(album.cover_thumbhash);
+export default function AlbumHeader({ album, parent, canAdd, canManage, onAction, onPlace, count, coverId, coverThumbhash }) {
+  const url = useSignedUrl(coverId, "thumb");
+  const bg = url || hashToDataUrl(coverThumbhash);
   const place = album.location_inherited && parent ? parent.place_name : album.place_name;
   const vis = album.effective_visibility || album.visibility;
-  const meta = [yearsRange(album.date_start, album.date_end), `${album.photo_count || 0} תמונות`].filter(Boolean);
+  const meta = [yearsRange(album.date_start, album.date_end), count == null ? null : `${count} תמונות`].filter(Boolean);
   const btn = "h-12 rounded-md text-[16px] [&_svg]:size-5";
 
   return (
@@ -44,7 +45,12 @@ export default function AlbumHeader({ album, parent, canAdd, canManage, onAction
                 </button>
               )
             )}
-            {vis !== "family" && <span className="inline-flex items-center gap-1"><Lock className="h-4 w-4" />{VIS_LABEL[vis]}</span>}
+            <VisibilityLock
+              visibility={vis}
+              emails={album.effective_viewers || album.allowed_emails}
+              title={album.name}
+              label={VIS_LABEL[vis]}
+            />
           </p>
           {album.description && <p className="mt-2 max-w-2xl">{album.description}</p>}
           <div className="flex flex-wrap gap-2 mt-4">
@@ -61,6 +67,7 @@ export default function AlbumHeader({ album, parent, canAdd, canManage, onAction
                 <DropdownMenuContent align="end" className="min-w-48">
                   <DropdownMenuItem className="h-11 gap-2" onSelect={() => onAction("edit")}><Pencil className="h-4 w-4" />עריכת פרטים</DropdownMenuItem>
                   <DropdownMenuItem className="h-11 gap-2" onSelect={() => onAction("cover")}><ImageIcon className="h-4 w-4" />החלפת תמונת אלבום</DropdownMenuItem>
+                  <DropdownMenuItem className="h-11 gap-2" onSelect={() => onAction("duplicates")}><Copy className="h-4 w-4" />חיפוש כפילויות</DropdownMenuItem>
                   <DropdownMenuItem className="h-11 gap-2 text-destructive" onSelect={() => onAction("delete")}><Trash2 className="h-4 w-4" />מחיקת אלבום</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

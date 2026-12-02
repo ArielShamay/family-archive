@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { applyMediaVisibility, listAll, recomputeTree, refreshStats } from "@/lib/archive.server";
+import { albumMetaFor, applyMediaVisibility, listAll, recomputeTree, refreshStats } from "@/lib/archive.server";
+import { normEmails } from "@/lib/visibility";
 import { PHOTON_REVERSE_URL, PHOTON_SEARCH_URL } from "@/lib/mapConfig";
 
 const forbidden = () => Object.assign(new Error("Forbidden"), { status: 403 });
@@ -273,6 +274,32 @@ export const getMapAlbums = createServerFn({ method: "GET" })
       }
     }
 
+    // Counts are computed for this viewer only: a hidden photo never reaches a pin badge.
+    const byId = new Map(albums.map((a) => [a.id, a]));
+    const located = new Set(albums.filter((a) => !a.location_inherited && a.lat != null).map((a) => a.id));
+    const childMap = {};
+    for (const a of albums) if (a.parent_album_id) (childMap[a.parent_album_id] ||= []).push(a.id);
+    const contributes = (album) => {
+      let cur = album;
+      for (let guard = 0; cur && guard < 20; guard += 1) {
+        if (located.has(cur.id)) return true;
+        cur = cur.parent_album_id ? byId.get(cur.parent_album_id) : null;
+      }
+      return false;
+    };
+    const counts = {};
+    const targets = albums.filter(contributes);
+    for (let i = 0; i < targets.length; i += 8) {
+      await Promise.all(
+        targets.slice(i, i + 8).map(async (a) => {
+          counts[a.id] = await base.entities.MediaItem.count({
+            album_id: { $in: [a.id, ...(childMap[a.id] || [])] },
+            deleted_at: null,
+          });
+        }),
+      );
+    }
+
     return albums.map((a) => {
       // The chosen cover first, then the album's automatic cover, then the newest photo this user may see.
       const found =
@@ -290,9 +317,9 @@ export const getMapAlbums = createServerFn({ method: "GET" })
         location_inherited: !!a.location_inherited,
         date_start: a.date_start || null,
         date_end: a.date_end || null,
-        photo_count: a.photo_count || 0,
+        photo_count: counts[a.id] || 0,
         cover_photo_id: found?.id || null,
-        cover_thumbhash: found?.thumbhash || a.cover_thumbhash || null,
+        cover_thumbhash: found?.thumbhash || null,
       };
     });
   });
@@ -345,4 +372,214 @@ export const suggestAlbumLocation = createServerFn({ method: "POST" })
       place = null;
     }
     return { suggestion: { lat, lng, name: place?.label || place?.name || null, photos: withGps, total } };
+  });
+
+// ---------- What this viewer may see, in numbers ----------
+
+// Album cards must never show the global count or a cover the viewer cannot open.
+export const getAlbumMeta = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ albumIds: z.array(z.string().max(64)).max(80) }))
+  .handler(async ({ data, context }) => {
+    if (!data.albumIds.length) return { meta: {} };
+    const base = context.getBase44();
+    const albums = (await base.entities.Album.filter({ id: { $in: data.albumIds } }, { limit: 80 })).items;
+    return { meta: await albumMetaFor(base, albums) };
+  });
+
+// ---------- Circles (מעגלים) ----------
+
+const circleInput = z.object({
+  id: z.string().max(64).optional(),
+  name: z.string().trim().min(1).max(60),
+  member_emails: z.array(z.string().email().max(200)).max(200),
+});
+
+export const saveCircle = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(circleInput)
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    const payload = { name: data.name, member_emails: normEmails(data.member_emails) };
+    if (!data.id) return base.entities.Circle.create(payload);
+    const circle = await base.entities.Circle.get(data.id).catch(() => null);
+    if (!circle || circle.created_by_id !== context.user.id) throw forbidden();
+    return base.entities.Circle.update(data.id, payload);
+  });
+
+export const deleteCircle = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ id: z.string().max(64) }))
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    const circle = await base.entities.Circle.get(data.id).catch(() => null);
+    if (!circle || circle.created_by_id !== context.user.id) throw forbidden();
+    await base.entities.Circle.delete(data.id);
+    return { ok: true };
+  });
+
+// How many shares use this circle, so the app can offer to update them.
+export const circleUsage = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ id: z.string().max(64) }))
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    // Read as the caller: a circle you do not own is invisible, so its usage stays private.
+    const mine = await base.entities.Circle.get(data.id).catch(() => null);
+    if (!mine) throw forbidden();
+    const [albums, media] = await Promise.all([
+      base.entities.Album.count({ allowed_circle_ids: data.id }),
+      base.entities.MediaItem.count({ allowed_circle_ids: data.id }),
+    ]);
+    return { albums, media, total: albums + media };
+  });
+
+// Rewrites every share that uses the circle with its current members.
+export const applyCircle = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ id: z.string().max(64), previous_emails: z.array(z.string().max(200)).max(200).optional() }))
+  .handler(async ({ data, context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const circle = await sr.entities.Circle.get(data.id).catch(() => null);
+    if (!circle || circle.created_by_id !== context.user.id) throw forbidden();
+    const next = normEmails(circle.member_emails);
+    const prev = normEmails(data.previous_emails || []);
+    const merged = (rec) => normEmails([...next, ...normEmails(rec.allowed_emails).filter((e) => !prev.includes(e))]);
+
+    const albums = await listAll(sr.entities.Album, { allowed_circle_ids: data.id });
+    const media = await listAll(sr.entities.MediaItem, { allowed_circle_ids: data.id });
+    const albumPatch = albums.map((a) => ({ id: a.id, allowed_emails: merged(a) }));
+    const mediaPatch = media.map((m) => ({ id: m.id, allowed_emails: merged(m) }));
+    for (let i = 0; i < albumPatch.length; i += 500) await sr.entities.Album.bulkUpdate(albumPatch.slice(i, i + 500));
+    for (let i = 0; i < mediaPatch.length; i += 500) await sr.entities.MediaItem.bulkUpdate(mediaPatch.slice(i, i + 500));
+
+    for (const a of albums) await recomputeTree(sr, a.id);
+    if (media.length) {
+      const fresh = await listAll(sr.entities.MediaItem, { allowed_circle_ids: data.id });
+      await applyMediaVisibility(sr, fresh);
+      await refreshStats(sr, [...new Set(fresh.map((m) => m.album_id))]);
+    }
+    return { albums: albums.length, media: media.length };
+  });
+
+// ---------- Duplicate finder ----------
+
+const dupFields = (m) => ({
+  id: m.id,
+  album_id: m.album_id,
+  extra_album_ids: m.extra_album_ids || [],
+  dhash: m.dhash || null,
+  sha256: m.sha256 || null,
+  width: m.width || null,
+  height: m.height || null,
+  size_bytes: m.size_bytes || null,
+  caption: m.caption || "",
+  taken_at: m.taken_at || null,
+  created_date: m.created_date || null,
+  created_by_id: m.created_by_id,
+  is_video: !!m.is_video,
+  original_name: m.original_name || null,
+});
+
+// Reads run as the caller: photos this person may not see never enter the scan.
+export const duplicateCandidates = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(
+    z.object({
+      albumId: z.string().max(64).nullable().optional(),
+      includeSubs: z.boolean().optional(),
+      cursor: z.string().max(300).nullable().optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    let albumIds = null;
+    if (data.albumId) {
+      albumIds = [data.albumId];
+      if (data.includeSubs) {
+        const all = (await base.entities.Album.list({ sort: "name", limit: 500 })).items;
+        const children = {};
+        for (const a of all) if (a.parent_album_id) (children[a.parent_album_id] ||= []).push(a.id);
+        const seen = new Set(albumIds);
+        for (let i = 0; i < albumIds.length && albumIds.length < 200; i += 1) {
+          for (const kid of children[albumIds[i]] || []) {
+            if (!seen.has(kid)) {
+              seen.add(kid);
+              albumIds.push(kid);
+            }
+          }
+        }
+      }
+    }
+    const query = { deleted_at: null, ...(albumIds ? { album_id: { $in: albumIds.slice(0, 200) } } : {}) };
+    const [page, total] = await Promise.all([
+      base.entities.MediaItem.filter(query, { sort: "created_date", limit: 500, ...(data.cursor ? { cursor: data.cursor } : {}) }),
+      base.entities.MediaItem.count(query),
+    ]);
+    return { items: page.items.map(dupFields), has_more: !!page.has_more, next_cursor: page.next_cursor || null, total };
+  });
+
+// Moves copies to the trash only after their caption and album memberships were merged into the kept photo.
+export const mergeAndTrashDuplicates = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ keepId: z.string().max(64), removeIds: z.array(z.string().max(64)).min(1).max(100) }))
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    const keep = await base.entities.MediaItem.get(data.keepId).catch(() => null);
+    if (!keep) throw forbidden();
+    const page = await base.entities.MediaItem.filter({ id: { $in: data.removeIds } }, { limit: 100 });
+    const allowed = page.items.filter((m) => m.id !== keep.id && (m.created_by_id === context.user.id || isAdmin(context.user)));
+    const blocked = page.items.filter((m) => !allowed.includes(m));
+
+    if (allowed.length) {
+      const canEditKeep = keep.created_by_id === context.user.id || isAdmin(context.user);
+      if (canEditKeep) {
+        let caption = keep.caption || "";
+        const extras = new Set(keep.extra_album_ids || []);
+        for (const m of allowed) {
+          const text = (m.caption || "").trim();
+          if (text && !caption.includes(text)) caption = caption ? `${caption}\n${text}` : text;
+          if (m.album_id && m.album_id !== keep.album_id) extras.add(m.album_id);
+          for (const id of m.extra_album_ids || []) if (id !== keep.album_id) extras.add(id);
+        }
+        const patch = { extra_album_ids: [...extras].slice(0, 50) };
+        if (caption !== (keep.caption || "")) patch.caption = caption;
+        await base.entities.MediaItem.update(keep.id, patch);
+      }
+      const now = new Date().toISOString();
+      await base.entities.MediaItem.bulkUpdate(allowed.map((m) => ({ id: m.id, deleted_at: now })));
+      await refreshStats(base.asServiceRole, [...new Set([keep.album_id, ...allowed.map((m) => m.album_id)])]);
+    }
+    return { trashed: allowed.length, blocked: blocked.map((m) => ({ id: m.id, uploader: m.created_by_id })) };
+  });
+
+// Asks the uploader of the kept photo to remove the copies this person may not trash.
+export const requestDuplicateRemoval = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ keepId: z.string().max(64), removeIds: z.array(z.string().max(64)).min(1).max(100) }))
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    const keep = await base.entities.MediaItem.get(data.keepId).catch(() => null);
+    if (!keep) throw forbidden();
+    const users = await base.asServiceRole.entities.User.list().catch(() => []);
+    const owner = users.find((u) => u.id === keep.created_by_id);
+    if (!owner?.email) throw forbidden();
+    const me = context.user.display_name || context.user.full_name || context.user.email;
+    await base.entities.Notification.create({
+      user_email: owner.email.toLowerCase(),
+      actor_name: me,
+      type: "duplicate_request",
+      message: `${me} ביקש/ה להעביר ${data.removeIds.length} כפילויות של תמונה שהעלית לסל המחזור.`,
+      related_item_id: keep.id,
+      read: false,
+    });
+    return { ok: true };
+  });
+
+export const unreadNotifications = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const email = (context.user.email || "").toLowerCase();
+    const count = await context.getBase44().entities.Notification.count({ user_email: email, read: false });
+    return { count };
   });

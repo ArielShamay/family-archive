@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronLeft, LogOut, Trash2, Users } from "lucide-react";
+import { ChevronLeft, Copy, LogOut, ShieldCheck, Trash2, Users } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import ProfileCard from "@/components/settings/ProfileCard";
+import CirclesSection from "@/components/sharing/CirclesSection";
 
 export const Route = createFileRoute("/_authed/settings")({
   component: SettingsPage,
@@ -15,11 +16,19 @@ function SettingsPage() {
     <div className="py-5 max-w-2xl space-y-5">
       <h1 className="font-heading font-bold text-[32px]">הגדרות</h1>
       <ProfileCard />
+      <CirclesSection />
       <nav className="rounded-lg border bg-card divide-y overflow-hidden">
         {user?.role === "admin" && (
           <Link to="/family" className={row}>
             <Users className="h-5 w-5 text-primary" />
             <span className="flex-1"><span className="block font-medium">ניהול משפחה</span><span className="block text-sm text-muted-foreground">הזמנת בני משפחה והרשאות</span></span>
+            <ChevronLeft className="h-5 w-5 text-muted-foreground" />
+          </Link>
+        )}
+        {user?.role === "admin" && (
+          <Link to="/duplicates" search={{ all: "1" }} className={row}>
+            <Copy className="h-5 w-5 text-primary" />
+            <span className="flex-1"><span className="block font-medium">סריקת כל הארכיון</span><span className="block text-sm text-muted-foreground">חיפוש כפילויות בכל התמונות</span></span>
             <ChevronLeft className="h-5 w-5 text-muted-foreground" />
           </Link>
         )}
@@ -33,6 +42,15 @@ function SettingsPage() {
           <span className="flex-1 font-medium">התנתקות</span>
         </button>
       </nav>
+      <section className="rounded-lg border bg-card p-4">
+        <h2 className="flex items-center gap-2 font-heading text-[20px] font-bold">
+          <ShieldCheck className="h-5 w-5 text-primary" />
+          פרטיות
+        </h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+          מנהלי האפליקציה ב-Base44 יכולים לראות את כל הנתונים בלוח הניהול. "רק אני" מסתיר מבני המשפחה בתוך האפליקציה.
+        </p>
+      </section>
     </div>
   );
 }

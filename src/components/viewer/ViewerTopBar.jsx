@@ -1,5 +1,6 @@
 import { Download, FolderInput, FolderPlus, Image as ImageIcon, Info, Lock, MoreVertical, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { VisibilityLock } from "@/components/sharing/VisibilityInfo";
 import { dayDate } from "@/lib/format";
 
 function BarButton({ icon: Icon, label, ...props }) {
@@ -16,6 +17,13 @@ export default function ViewerTopBar({ item, canEditItem, canSetCover, onClose, 
     <div className="absolute top-0 inset-x-0 z-10 flex items-center gap-1 px-2 pt-[env(safe-area-inset-top)] bg-black/50">
       <BarButton icon={X} label="סגירה" onClick={onClose} />
       <span className="flex-1 text-center text-white/90 font-medium truncate">{dayDate(item.taken_at)}</span>
+      <VisibilityLock
+        visibility={item.effective_visibility}
+        emails={item.effective_viewers}
+        title={item.caption || "מי רואה את התמונה"}
+        tone="dark"
+        className="h-12 w-12 justify-center"
+      />
       <BarButton icon={Info} label="פרטים" onClick={onInfo} />
       <BarButton icon={Download} label="הורדה" onClick={onDownload} />
       <DropdownMenu dir="rtl">

@@ -1,23 +1,7 @@
 // Server-only helpers: visibility math, paging and album stats.
+import { combine, normEmails as norm, settingOf as ownSetting } from "@/lib/visibility";
 
-const PRIVATE = { v: "private", emails: [] };
-const FAMILY = { v: "family", emails: [] };
-
-const norm = (emails) => [...new Set((emails || []).map((e) => String(e).trim().toLowerCase()).filter(Boolean))];
-
-// A setting can only narrow access, never widen it.
-export function combine(a, b) {
-  if (a.v === "private" || b.v === "private") return PRIVATE;
-  if (a.v === "family") return b;
-  if (b.v === "family") return a;
-  const set = new Set(b.emails);
-  return { v: "selected", emails: a.emails.filter((e) => set.has(e)) };
-}
-
-export function ownSetting(rec) {
-  const v = rec.visibility && rec.visibility !== "inherit" ? rec.visibility : "family";
-  return v === "selected" ? { v, emails: norm(rec.allowed_emails) } : v === "private" ? PRIVATE : FAMILY;
-}
+export { combine, ownSetting };
 
 const storedEffective = (album) =>
   album.effective_visibility ? { v: album.effective_visibility, emails: norm(album.effective_viewers) } : ownSetting(album);
@@ -72,6 +56,38 @@ export async function applyMediaVisibility(sr, items) {
     await applyToMedia(sr, list, storedEffective(album));
   }
   return Object.keys(byAlbum);
+}
+
+/**
+ * What one viewer may actually see in each album: the count (never the global one,
+ * which would reveal hidden photos) and a cover that this viewer is allowed to see.
+ * Reads run as the caller, so access rules do the filtering.
+ */
+export async function albumMetaFor(base, albums) {
+  const ids = albums.map((a) => a.id);
+  if (!ids.length) return {};
+  const kids = (await base.entities.Album.filter({ parent_album_id: { $in: ids } }, { limit: 500 })).items;
+  const childMap = {};
+  for (const k of kids) (childMap[k.parent_album_id] ||= []).push(k.id);
+
+  const meta = {};
+  await Promise.all(
+    albums.map(async (a) => {
+      const scope = { album_id: { $in: [a.id, ...(childMap[a.id] || [])] }, deleted_at: null };
+      const chosen = a.cover_media_id || a.auto_cover_media_id;
+      // A cover the viewer may not see simply does not come back.
+      const [count, chosenCover] = await Promise.all([
+        base.entities.MediaItem.count(scope),
+        chosen
+          ? base.entities.MediaItem.filter({ id: chosen, deleted_at: null }, { limit: 1 })
+          : Promise.resolve({ items: [] }),
+      ]);
+      let cover = chosenCover.items[0] || null;
+      if (!cover) cover = (await base.entities.MediaItem.filter(scope, { sort: "-taken_at", limit: 1 })).items[0] || null;
+      meta[a.id] = { count, cover_photo_id: cover?.id || null, cover_thumbhash: cover?.thumbhash || null };
+    }),
+  );
+  return meta;
 }
 
 export async function refreshStats(sr, albumIds) {

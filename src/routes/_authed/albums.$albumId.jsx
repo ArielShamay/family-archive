@@ -4,7 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
-import { canContribute, canEdit, useAlbum, useSubAlbums } from "@/lib/queries";
+import { canContribute, canEdit, useAlbum, useAlbumMeta, useSubAlbums } from "@/lib/queries";
+import { settingOf } from "@/lib/visibility";
 import { useMonthSections } from "@/hooks/useMonthSections";
 import { addToAlbum, moveToAlbum, setPrivacy, softDelete } from "@/lib/mediaActions";
 import Breadcrumbs from "@/components/albums/Breadcrumbs";
@@ -39,6 +40,7 @@ function AlbumPage() {
   const { data: album, isPending } = useAlbum(albumId);
   const { data: parent } = useAlbum(album?.parent_album_id);
   const { data: subs = [] } = useSubAlbums(albumId);
+  const meta = useAlbumMeta(album ? [album.id, ...subs.map((s) => s.id)] : []);
   const [includeSubs, setIncludeSubs] = useState(true);
   const [order, setOrder] = useState("asc");
   const [dialog, setDialog] = useState(null);
@@ -92,6 +94,7 @@ function AlbumPage() {
   }
 
   function headerAction(type) {
+    if (type === "duplicates") return navigate({ to: "/duplicates", search: { album: album.id } });
     if (type === "delete" && (album.photo_count > 0 || subs.length)) {
       return toast.error("אפשר למחוק רק אלבום ריק. העבירו או מחקו קודם את התמונות ותתי-האלבומים.");
     }
@@ -137,6 +140,9 @@ function AlbumPage() {
         parent={parent}
         canAdd={canAdd}
         canManage={canManage}
+        count={meta?.[album.id]?.count}
+        coverId={meta?.[album.id]?.cover_photo_id}
+        coverThumbhash={meta?.[album.id]?.cover_thumbhash}
         onAction={headerAction}
         onPlace={() =>
           navigate({
@@ -157,7 +163,9 @@ function AlbumPage() {
           )}
         </div>
       )}
-      {isTop && (subs.length > 0 || canAdd) && <SubAlbumRow subs={subs} canAdd={canAdd} onNew={() => setDialog({ type: "sub" })} />}
+      {isTop && (subs.length > 0 || canAdd) && (
+        <SubAlbumRow subs={subs} meta={meta} canAdd={canAdd} onNew={() => setDialog({ type: "sub" })} />
+      )}
       <AlbumToolbar
         showSubToggle={isTop && subs.length > 0}
         includeSubs={includeSubs}
@@ -218,7 +226,20 @@ function AlbumPage() {
         excludeId={dialog?.type === "move" ? album.id : undefined}
         onPick={pickAlbum}
       />
-      <MediaPrivacyDialog open={dialog?.type === "privacy"} onOpenChange={close} items={dialog?.items} onSave={savePrivacy} />
+      <MediaPrivacyDialog
+        open={dialog?.type === "privacy"}
+        onOpenChange={close}
+        items={dialog?.items}
+        onSave={savePrivacy}
+        albumSetting={
+          album
+            ? album.effective_visibility
+              ? { v: album.effective_visibility, emails: album.effective_viewers || [] }
+              : settingOf(album)
+            : { v: "family", emails: [] }
+        }
+        onChangeAlbum={() => setDialog({ type: "share" })}
+      />
       {viewer && (
         <PhotoViewer
           start={viewer}

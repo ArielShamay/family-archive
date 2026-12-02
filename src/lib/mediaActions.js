@@ -46,8 +46,16 @@ export async function addToAlbum(items, albumId) {
   await bulk(items.map((m) => ({ id: m.id, extra_album_ids: [...new Set([...(m.extra_album_ids || []), albumId])] })));
 }
 
-export async function setPrivacy(items, { visibility, allowed_emails }) {
-  await bulk(items.map((m) => ({ id: m.id, visibility, allowed_emails: visibility === "selected" ? allowed_emails : [] })));
+export async function setPrivacy(items, { visibility, allowed_emails, allowed_circle_ids }) {
+  const selected = visibility === "selected";
+  await bulk(
+    items.map((m) => ({
+      id: m.id,
+      visibility,
+      allowed_emails: selected ? allowed_emails : [],
+      allowed_circle_ids: selected ? allowed_circle_ids || [] : [],
+    })),
+  );
   await finalize(items.map((m) => m.id));
 }
 

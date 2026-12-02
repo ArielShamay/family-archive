@@ -1,5 +1,6 @@
 import { CornerDownLeft, Lock, UserCheck, Users } from "lucide-react";
 import MemberPicker from "@/components/albums/MemberPicker";
+import VisibilitySummary from "@/components/sharing/VisibilitySummary";
 import { cn } from "@/lib/utils";
 
 const OPTIONS = [
@@ -9,7 +10,7 @@ const OPTIONS = [
   { v: "private", icon: Lock, label: "רק אני", hint: "אף אחד אחר לא יראה" },
 ];
 
-export default function VisibilityPicker({ value, emails = [], onChange, includeInherit = false }) {
+export default function VisibilityPicker({ value, emails = [], circleIds = [], onChange, includeInherit = false }) {
   const opts = includeInherit ? OPTIONS : OPTIONS.slice(1);
   return (
     <div className="space-y-2" role="radiogroup">
@@ -19,9 +20,9 @@ export default function VisibilityPicker({ value, emails = [], onChange, include
           type="button"
           role="radio"
           aria-checked={value === o.v}
-          onClick={() => onChange({ visibility: o.v, allowed_emails: emails })}
+          onClick={() => onChange({ visibility: o.v, allowed_emails: emails, allowed_circle_ids: circleIds })}
           className={cn(
-            "w-full flex items-center gap-3 min-h-14 px-4 py-2 rounded-md border text-right transition-colors duration-150",
+            "flex min-h-14 w-full items-center gap-3 rounded-md border px-4 py-2 text-right transition-colors duration-150",
             value === o.v ? "border-primary bg-accent" : "bg-card hover:bg-secondary",
           )}
         >
@@ -33,8 +34,14 @@ export default function VisibilityPicker({ value, emails = [], onChange, include
         </button>
       ))}
       {value === "selected" && (
-        <MemberPicker selected={emails} onChange={(e) => onChange({ visibility: "selected", allowed_emails: e })} />
+        <MemberPicker
+          selected={emails}
+          circleIds={circleIds}
+          onChange={(e) => onChange({ visibility: "selected", allowed_emails: e, allowed_circle_ids: circleIds })}
+          onCirclesChange={(ids, e) => onChange({ visibility: "selected", allowed_emails: e, allowed_circle_ids: ids })}
+        />
       )}
+      {value !== "inherit" && <VisibilitySummary visibility={value} emails={emails} />}
     </div>
   );
 }

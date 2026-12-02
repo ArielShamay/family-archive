@@ -9,6 +9,7 @@ import { useAvatarUrl } from "@/lib/queries";
 import AppShell from "@/components/layout/AppShell";
 import UploadPanel from "@/components/upload/UploadPanel";
 import WelcomeFlow from "@/components/onboarding/WelcomeFlow";
+import { VisibilityInfoProvider } from "@/components/sharing/VisibilityInfo";
 
 export const Route = createFileRoute("/_authed")({
   ssr: false,
@@ -45,12 +46,12 @@ function AuthedLayout() {
   );
 
   return (
-    <>
+    <VisibilityInfoProvider>
       <AppShell user={{ ...me, avatar_url: avatarUrl }}>
         <Outlet />
       </AppShell>
       <UploadPanel />
       {me && !me.onboarded && <WelcomeFlow user={me} onDone={() => auth.refresh()} />}
-    </>
+    </VisibilityInfoProvider>
   );
 }

@@ -24,6 +24,7 @@ const initial = (album, parent) => ({
   location_inherited: album ? !!album.location_inherited : !!parent,
   visibility: album?.visibility || parent?.visibility || "family",
   allowed_emails: album?.allowed_emails || parent?.allowed_emails || [],
+  allowed_circle_ids: album?.allowed_circle_ids || parent?.allowed_circle_ids || [],
   date_start: album?.date_start || "",
   date_end: album?.date_end || "",
 });
@@ -49,14 +50,19 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent }) {
         place_name: f.location_inherited ? null : f.place_name || null,
         lat: f.location_inherited ? null : f.lat ?? null,
         lng: f.location_inherited ? null : f.lng ?? null,
-        visibility: f.visibility, allowed_emails: f.visibility === "selected" ? f.allowed_emails : [],
+        visibility: f.visibility,
+        allowed_emails: f.visibility === "selected" ? f.allowed_emails : [],
+        allowed_circle_ids: f.visibility === "selected" ? f.allowed_circle_ids : [],
       };
       if (album) {
         if (f.date_start !== (album.date_start || "") || f.date_end !== (album.date_end || "")) {
           Object.assign(payload, { date_start: f.date_start || null, date_end: f.date_end || null, dates_manual: true });
         }
         await base44.entities.Album.update(album.id, payload);
-        const sharingChanged = album.visibility !== payload.visibility || (album.allowed_emails || []).join() !== payload.allowed_emails.join();
+        const sharingChanged =
+          album.visibility !== payload.visibility ||
+          (album.allowed_emails || []).join() !== payload.allowed_emails.join() ||
+          (album.allowed_circle_ids || []).join() !== payload.allowed_circle_ids.join();
         if (sharingChanged) await recomputeVisibility({ data: { albumId: album.id } });
         toast("האלבום עודכן");
       } else {
@@ -119,7 +125,7 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent }) {
           )}
           <div className="space-y-2">
             <Label>מי רואה?</Label>
-            <VisibilityPicker value={f.visibility} emails={f.allowed_emails} onChange={set} />
+            <VisibilityPicker value={f.visibility} emails={f.allowed_emails} circleIds={f.allowed_circle_ids} onChange={set} />
           </div>
           <Button type="submit" disabled={busy || !f.name.trim()} className="w-full h-12 text-[17px] rounded-md">
             {busy ? "שומר..." : album ? "שמירה" : "יצירת אלבום"}
