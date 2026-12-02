@@ -165,12 +165,16 @@ function PolicyTileLayer({ source, onFail }) {
       referrerPolicy: "origin",
     });
     // Leaflet can still run a queued zoom frame on a layer it has already detached
-    // ("Cannot read properties of null (reading 'project')"); a detached layer has no levels.
-    const updateLevels = layer._updateLevels;
-    layer._updateLevels = function guarded() {
-      if (!this._map) return this;
-      return updateLevels.call(this);
-    };
+    // ("Cannot read properties of null (reading 'project' / 'options')"). Every one of those
+    // frames starts by dereferencing this._map, so a detached layer simply does nothing.
+    for (const name of ["_setView", "_resetGrid", "_updateLevels", "_update", "_animateZoom"]) {
+      const original = layer[name];
+      if (typeof original !== "function") continue;
+      layer[name] = function guarded(...args) {
+        if (!this._map) return this;
+        return original.apply(this, args);
+      };
+    }
     layer.on("tileerror", () => {
       errors += 1;
       if (errors === 3) failRef.current?.();
@@ -178,8 +182,13 @@ function PolicyTileLayer({ source, onFail }) {
     layer.addTo(map);
     return () => {
       layer.off();
-      // Removing a layer the map no longer owns (or is mid-animation on) is what throws.
-      if (layer._map) layer.remove();
+      // Removing a layer the map no longer owns (or is mid-animation on) is what throws,
+      // so end any running zoom animation before letting the layer go.
+      const owner = layer._map;
+      if (owner) {
+        owner.stop();
+        owner.removeLayer(layer);
+      }
     };
   }, [map, source.url, source.attribution]);
 
