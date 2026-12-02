@@ -65,13 +65,24 @@ export const SKY = {
   },
 };
 
+/** The hour in Israel, whatever timezone the visitor's device is set to. */
+export function israelHour(date = new Date()) {
+  try {
+    return Number(
+      new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "Asia/Jerusalem" }).format(date),
+    );
+  } catch {
+    return date.getHours();
+  }
+}
+
 /** Resolves after mount so the server never guesses the visitor's hour. */
 export function useTimeOfDay() {
   const [tod, setTod] = useState("noon");
   useEffect(() => {
-    const set = () => setTod(timeOfDay(new Date().getHours()));
+    const set = () => setTod(timeOfDay(israelHour()));
     set();
-    const id = setInterval(set, 60 * 60 * 1000);
+    const id = setInterval(set, 30 * 60 * 1000);
     return () => clearInterval(id);
   }, []);
   return tod;

@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Amatic+SC:wght@700&family=Rubik:wght@400;500;600;700&display=swap');
+/* Fonts load as preconnected <link> tags in the document head (font-display: swap),
+   so Fredoka's Hebrew subset is actually applied to headings. */
 
 @tailwind base;
 @tailwind components;
@@ -34,6 +35,7 @@
     --chart-4: 82 30% 43%;
     --chart-5: 198 84% 76%;
     --radius: 22px;
+    --tabs-h: 84px;                   /* mobile tab bar height + its bottom offset */
 
     /* named palette */
     --sand: 35 100% 97%;
@@ -48,10 +50,10 @@
     --olive: 82 30% 43%;              /* #7E8F4E */
     --sky: 198 84% 76%;               /* #8FD3F4 */
 
-    --font-heading: "Fredoka", ui-sans-serif, system-ui, sans-serif;
+    --font-heading: "Fredoka", "Secular One", ui-sans-serif, system-ui, sans-serif;
     --font-body: "Rubik", ui-sans-serif, system-ui, sans-serif;
-    --font-display: "Fredoka", ui-sans-serif, system-ui, sans-serif;
-    --font-hand: "Amatic SC", "Rubik", cursive;
+    --font-display: "Fredoka", "Secular One", ui-sans-serif, system-ui, sans-serif;
+    --font-hand: "Amatic SC", "Playpen Sans Hebrew", "Rubik", cursive;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
     --sidebar-background: 43 100% 99%;
@@ -64,9 +66,8 @@
     --sidebar-ring: 7 100% 67%;
   }
 
-  /* ליל קיץ */
-  @media (prefers-color-scheme: dark) {
-    :root {
+  /* ליל קיץ — only when the person picks it (or after sunset with "לפי השעה") */
+  .dark {
       --background: 211 53% 11%;      /* #0D1B2A */
       --foreground: 31 100% 94%;      /* warm cream */
       --card: 209 24% 16%;            /* #13293D */
@@ -112,7 +113,6 @@
       --sidebar-accent-foreground: 38 100% 72%;
       --sidebar-border: 209 24% 24%;
       --sidebar-ring: 16 100% 70%;
-    }
   }
 }
 
@@ -173,12 +173,10 @@
     box-shadow: 0 18px 45px -22px rgba(0, 0, 0, 0.6);
   }
 
-  @media (prefers-color-scheme: dark) {
-    .glass, .glass-strong {
-      background: rgba(19, 41, 61, 0.6);
-      border-color: rgba(255, 255, 255, 0.12);
-      box-shadow: 0 18px 45px -24px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-    }
+  .dark .glass, .dark .glass-strong {
+    background: rgba(19, 41, 61, 0.6);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 18px 45px -24px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   }
 
   .grain::after {
@@ -303,10 +301,8 @@
 .leaflet-tile-pane {
   filter: sepia(0.25) saturate(1.2) hue-rotate(-8deg) brightness(1.03);
 }
-@media (prefers-color-scheme: dark) {
-  .leaflet-tile-pane {
-    filter: sepia(0.18) saturate(0.95) hue-rotate(-10deg) brightness(0.72) contrast(1.05);
-  }
+.dark .leaflet-tile-pane {
+  filter: sepia(0.18) saturate(0.95) hue-rotate(-10deg) brightness(0.72) contrast(1.05);
 }
 .fa-pin-wrap { background: transparent; border: 0; }
 .fa-pin {

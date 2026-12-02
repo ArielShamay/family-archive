@@ -1,7 +1,10 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { NAV_ITEMS } from "@/components/layout/NavRail";
-import { SPRING_BOUNCY, haptic } from "@/lib/summer";
+import { haptic } from "@/lib/summer";
+
+// No overshoot: the blob stays inside the glass pill while it morphs between tabs.
+const TAB_SPRING = { type: "spring", stiffness: 460, damping: 36, mass: 0.7 };
 
 export default function BottomTabs() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -9,7 +12,7 @@ export default function BottomTabs() {
 
   return (
     <nav className="fixed inset-x-3 bottom-3 z-40 lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <div className="glass flex items-center gap-1 rounded-full p-1.5 shadow-glass">
+      <div className="glass relative flex items-center gap-1 overflow-hidden rounded-full p-1.5 shadow-glass">
         {NAV_ITEMS.map((item) => {
           const on = active(item);
           return (
@@ -25,13 +28,13 @@ export default function BottomTabs() {
                 <motion.span
                   layoutId="tab-blob"
                   className="absolute inset-0 rounded-full bg-golden-hour shadow-sun"
-                  transition={SPRING_BOUNCY}
+                  transition={TAB_SPRING}
                 />
               )}
               <motion.span
                 className="relative"
-                animate={{ scale: on ? 1.14 : 1, y: on ? -1 : 0 }}
-                transition={SPRING_BOUNCY}
+                animate={{ scale: on ? 1.1 : 1 }}
+                transition={TAB_SPRING}
               >
                 <item.icon className={on ? "h-6 w-6 text-ink" : "h-6 w-6 text-muted-foreground"} strokeWidth={on ? 2.4 : 2} />
               </motion.span>

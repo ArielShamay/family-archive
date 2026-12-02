@@ -126,7 +126,7 @@ function MapPage() {
         )}
 
         {selected && (
-          <div className="fixed inset-x-3 bottom-20 z-30 max-h-[62vh] overflow-y-auto lg:absolute lg:inset-x-auto lg:bottom-4 lg:right-4 lg:max-h-[calc(100%-2rem)] lg:w-[380px]">
+          <div className="fixed inset-x-3 bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom)+16px)] z-30 max-h-[62vh] overflow-y-auto lg:absolute lg:inset-x-auto lg:bottom-4 lg:right-4 lg:max-h-[calc(100%-2rem)] lg:w-[380px]">
             <AlbumMapSheet
               album={{ ...selected, count: selectedPin?.count ?? selected.photo_count }}
               subAlbums={subAlbums}

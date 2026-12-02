@@ -13,7 +13,8 @@ export default function AppShell({ user, children }) {
     <div className="relative min-h-screen">
       <AppBackground />
       <NavRail user={user} />
-      <div className="relative pb-28 lg:pb-10 lg:pr-[248px]">
+      {/* Page bottom padding always clears the tab bar plus the safe-area inset. */}
+      <div className="relative pb-[calc(var(--tabs-h)+env(safe-area-inset-bottom)+28px)] lg:pb-10 lg:pr-[248px]">
         <MobileTopBar user={user} />
         <main className="mx-auto w-full max-w-[1400px] px-4 lg:px-8">
           {/* Opacity only: a transform here would turn this wrapper into the containing block

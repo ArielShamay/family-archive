@@ -9,6 +9,7 @@ import ProfileCard from "@/components/settings/ProfileCard";
 import MyPersonCard from "@/components/settings/MyPersonCard";
 import AiCapCard from "@/components/settings/AiCapCard";
 import CirclesSection from "@/components/sharing/CirclesSection";
+import ThemeCard from "@/components/settings/ThemeCard";
 
 export const Route = createFileRoute("/_authed/settings")({
   component: SettingsPage,
@@ -22,6 +23,7 @@ function SettingsPage() {
     <div className="py-5 max-w-2xl space-y-5">
       <h1 className="font-heading font-bold text-[32px]">הגדרות</h1>
       <ProfileCard />
+      <ThemeCard />
       <DigestOptIn />
       <MyPersonCard />
       <CirclesSection />

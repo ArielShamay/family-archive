@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { FolderPlus, MapPin, Plus, Users } from "lucide-react";
+import { MapPin, Plus } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { canContribute, useAlbumMeta, useTopAlbums } from "@/lib/queries";
 import AlbumCard from "@/components/albums/AlbumCard";
@@ -9,7 +9,8 @@ import AlbumGridSkeleton from "@/components/albums/AlbumGridSkeleton";
 import AlbumFormSheet from "@/components/albums/AlbumFormSheet";
 import ArchiveTimeline from "@/components/timeline/ArchiveTimeline";
 import OnThisDayCard from "@/components/timeline/OnThisDayCard";
-import EmptyState from "@/components/common/EmptyState";
+import EmptyArchive from "@/components/home/EmptyArchive";
+import PeopleTile from "@/components/home/PeopleTile";
 import SkyHeader from "@/components/summer/SkyHeader";
 import KineticTitle from "@/components/summer/KineticTitle";
 import WaveDivider from "@/components/summer/WaveDivider";
@@ -65,12 +66,7 @@ function AlbumsHome() {
               <span className="text-[12px] opacity-85">כל המקומות של המשפחה</span>
             </div>
           </Link>
-          <Link to="/tree" className="relative flex min-h-[104px] flex-col justify-end overflow-hidden rounded-3xl bg-sea-grad p-4 text-white shadow-sea-glow">
-            <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/5 to-transparent" />
-            <Users className="relative mb-1 h-5 w-5" />
-            <span className="relative font-display text-[18px]">אנשים</span>
-            <span className="relative text-[12px] opacity-90">עץ המשפחה</span>
-          </Link>
+          <PeopleTile />
         </div>
       </div>
 
@@ -122,15 +118,7 @@ function AlbumsHome() {
         ) : isPending ? (
           <AlbumGridSkeleton />
         ) : !data.length ? (
-          <EmptyState
-            icon={FolderPlus}
-            image={SCENES.picnic}
-            title="עוד אין כאן אלבומים"
-            text="פותחים אלבום לטיול, למקום או לתקופה, ומוסיפים אליו תמונות מהגלריה."
-            actionLabel={canAdd ? "אלבום חדש" : undefined}
-            actionIcon={Plus}
-            onAction={() => setOpen(true)}
-          />
+          <EmptyArchive canAdd={canAdd} onAdd={() => setOpen(true)} />
         ) : (
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
             {data.map((a, i) => (
@@ -147,11 +135,12 @@ function AlbumsHome() {
         )}
       </div>
 
-      {canAdd && view === "albums" && (
+      {/* Hidden while the empty state shows its own button; always 16px clear of the tab bar. */}
+      {canAdd && view === "albums" && (data?.length ?? 0) > 0 && (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-24 left-4 z-30 flex h-14 items-center gap-2 rounded-full bg-golden-hour px-5 text-[17px] font-semibold text-ink shadow-sun lg:hidden"
+          className="fixed bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom)+16px)] left-4 z-30 flex h-14 items-center gap-2 rounded-full bg-golden-hour px-5 text-[17px] font-semibold text-ink shadow-sun lg:hidden"
         >
           <Plus className="h-6 w-6" />אלבום חדש
         </button>
