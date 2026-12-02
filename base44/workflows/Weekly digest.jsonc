@@ -1,0 +1,46 @@
+{
+  "name": "Weekly digest",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 8 * * 0",
+      "one_time_date": null,
+      "timezone": "Asia/Jerusalem",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "description": "\u05e9\u05d5\u05dc\u05d7 \u05d1\u05db\u05dc \u05e9\u05d1\u05d5\u05e2 \u05e1\u05d9\u05db\u05d5\u05dd \u05e9\u05dc \u05de\u05d4 \u05e9\u05e0\u05d5\u05e1\u05e3 \u05dc\u05d0\u05e8\u05db\u05d9\u05d5\u05df \u05dc\u05de\u05d9 \u05e9\u05d1\u05d7\u05e8 \u05dc\u05e7\u05d1\u05dc \u05e2\u05d3\u05db\u05d5\u05df",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "weekly_digest",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "send_digest": {
+          "call": "invoke_server_route",
+          "with": {
+            "path": "/api/weekly-digest",
+            "method": "POST",
+            "body": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "\u05e9\u05dc\u05d9\u05d7\u05ea \u05e1\u05d9\u05db\u05d5\u05dd \u05e9\u05d1\u05d5\u05e2\u05d9",
+            "description": "\u05de\u05d4 \u05e0\u05d5\u05e1\u05e3 \u05d1\u05d0\u05e8\u05db\u05d9\u05d5\u05df \u05d1\u05e9\u05d1\u05d5\u05e2 \u05d4\u05d0\u05d7\u05e8\u05d5\u05df"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -8,6 +8,7 @@ import { onUploadsCommitted } from "@/lib/uploadQueue";
 import { useAvatarUrl } from "@/lib/queries";
 import AppShell from "@/components/layout/AppShell";
 import UploadPanel from "@/components/upload/UploadPanel";
+import OfflineBanner from "@/components/common/OfflineBanner";
 import WelcomeFlow from "@/components/onboarding/WelcomeFlow";
 import { VisibilityInfoProvider } from "@/components/sharing/VisibilityInfo";
 
@@ -56,6 +57,7 @@ function AuthedLayout() {
         <Outlet />
       </AppShell>
       <UploadPanel />
+      <OfflineBanner />
       {me && !me.onboarded && <WelcomeFlow user={me} onDone={() => auth.refresh()} />}
     </VisibilityInfoProvider>
   );

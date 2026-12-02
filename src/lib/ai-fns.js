@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { AI_CREDITS_PER_PHOTO, AI_MODEL, AI_SCHEMA, analysisPrompt, monthStart, normalizeAi } from "@/lib/enrich.server";
+import { displayName, emailsById, hasUnread, notify } from "@/lib/notify.server";
 
 const forbidden = () => Object.assign(new Error("Forbidden"), { status: 403 });
 const isAdmin = (u) => u.role === "admin";
@@ -113,6 +114,25 @@ export const aiAnalyzeBatch = createServerFn({ method: "POST" })
       base.entities.MediaItem.count({ album_id: album.id, deleted_at: null, ai_analyzed_at: { $exists: false }, is_video: { $ne: true } }),
       capState(sr),
     ]);
+
+    // Once the album finishes, the person who started it gets one "suggestions ready" notice.
+    if (!remaining && analyzed.length) {
+      try {
+        const email = (await emailsById(sr)).get(album.created_by_id);
+        const me = (context.user.email || "").toLowerCase();
+        if (email && email !== me && !(await hasUnread(sr, { user_email: email, type: "ai_ready", related_album_id: album.id }))) {
+          await notify(sr, {
+            email,
+            actor: displayName(context.user),
+            type: "ai_ready",
+            message: `הצעות AI מוכנות לאלבום "${album.name}"`,
+            albumId: album.id,
+          });
+        }
+      } catch {
+        /* never fail an analysis run over a notification */
+      }
+    }
     return { analyzed, remaining, capped: after.left <= 0, ...after };
   });
 

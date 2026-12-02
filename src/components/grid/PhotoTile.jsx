@@ -47,7 +47,7 @@ export default function PhotoTile({ item, style, selected, selecting, onOpen, on
         onPointerUp={up}
         onPointerCancel={up}
         onContextMenu={(e) => e.preventDefault()}
-        aria-label={item.caption || item.original_name || "תמונה"}
+        aria-label={item.caption || item.ai_title || item.original_name || "תמונה"}
         className="absolute inset-0 overflow-hidden bg-secondary focus-visible:outline-2 focus-visible:outline-primary"
       >
         {ph && <img src={ph} alt="" className="absolute inset-0 h-full w-full object-cover" draggable={false} />}

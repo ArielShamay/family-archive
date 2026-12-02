@@ -3,7 +3,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronRight, GitBranch, MapPin, Pencil, Users } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { canContribute } from "@/lib/queries";
 import { getPersonDetail } from "@/lib/people-fns";
+import StoryList from "@/components/stories/StoryList";
 import MediaThumb from "@/components/media/MediaThumb";
 import PhotoViewer from "@/components/viewer/PhotoViewer";
 import PersonFormDialog from "@/components/people/PersonFormDialog";
@@ -26,6 +28,7 @@ const years = (p) => {
 function PersonPage() {
   const { personId } = Route.useParams();
   const { user } = useAuth();
+  const canAdd = canContribute(user);
   const { data, isPending, refetch } = useQuery({ queryKey: ["person", personId], queryFn: () => getPersonDetail({ data: { personId } }) });
   const [editing, setEditing] = useState(false);
   const [viewer, setViewer] = useState(null);
@@ -113,6 +116,8 @@ function PersonPage() {
           </div>
         </section>
       )}
+
+      <StoryList personId={person.id} narratorId={person.id} canAdd={canAdd} title="סיפורים" />
 
       <section className="mt-5">
         <h2 className="mb-2 flex items-center gap-2 font-heading text-[20px] font-bold">

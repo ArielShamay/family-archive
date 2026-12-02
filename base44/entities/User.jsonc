@@ -36,6 +36,16 @@
     "person_id": {
       "type": "string",
       "description": "Which person in the family tree this account is"
+    },
+    "weekly_question": {
+      "type": "boolean",
+      "default": false,
+      "description": "Gets the weekly question email (set by an admin)"
+    },
+    "digest_opt_in": {
+      "type": "boolean",
+      "default": false,
+      "description": "Wants the weekly email digest"
     }
   }
 }

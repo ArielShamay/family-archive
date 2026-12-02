@@ -8,12 +8,14 @@ export const useTopAlbums = (sort) =>
   useQuery({
     queryKey: ["albums", "top", sort],
     queryFn: () => base44.entities.Album.filter({ parent_album_id: null }, { sort: SORTS[sort], limit: 300 }).then((p) => p.items),
+    staleTime: 2 * 60 * 1000,
   });
 
 export const useAllAlbums = () =>
   useQuery({
     queryKey: ["albums", "all"],
     queryFn: () => base44.entities.Album.list({ sort: "name", limit: 500 }).then((p) => p.items),
+    staleTime: 2 * 60 * 1000,
   });
 
 export const useAlbum = (id) =>

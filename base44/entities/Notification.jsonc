@@ -13,18 +13,49 @@
     "type": {
       "type": "string",
       "enum": [
-        "duplicate_request"
+        "duplicate_request",
+        "new_photos",
+        "story_added",
+        "ai_ready"
       ],
       "enumColors": [
-        "blue"
+        "blue",
+        "green",
+        "pink",
+        "purple"
       ],
-      "default": "duplicate_request"
+      "default": "new_photos"
     },
     "message": {
       "type": "string"
     },
     "related_item_id": {
       "type": "string"
+    },
+    "related_item_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "For a duplicate request: the photos to move to the trash"
+    },
+    "related_album_id": {
+      "type": "string"
+    },
+    "related_story_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "done"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "pending"
     },
     "read": {
       "type": "boolean",

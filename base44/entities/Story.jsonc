@@ -1,0 +1,166 @@
+{
+  "name": "Story",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string",
+      "description": "What the narrator typed"
+    },
+    "audio_file_uri": {
+      "type": "string",
+      "description": "Private file uri of the voice recording"
+    },
+    "audio_size_bytes": {
+      "type": "number"
+    },
+    "duration_seconds": {
+      "type": "number"
+    },
+    "transcript": {
+      "type": "string",
+      "description": "Editable transcript of the recording"
+    },
+    "narrator_person_id": {
+      "type": "string"
+    },
+    "related_media_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "related_person_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "album_id": {
+      "type": "string"
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "family",
+        "selected",
+        "private"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "family"
+    },
+    "allowed_emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "allowed_circle_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "effective_visibility": {
+      "type": "string",
+      "enum": [
+        "family",
+        "selected",
+        "private"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "description": "Computed by the server from the photo(s) the story is attached to",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "effective_viewers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.effective_visibility": "family"
+        },
+        {
+          "data.effective_viewers": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.family_role": "contributor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

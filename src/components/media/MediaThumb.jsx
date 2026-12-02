@@ -14,7 +14,7 @@ export default function MediaThumb({ item, className }) {
       {url && (
         <img
           src={url}
-          alt=""
+          alt={item?.caption || item?.ai_title || ""}
           loading="lazy"
           decoding="async"
           onLoad={() => setLoaded(true)}

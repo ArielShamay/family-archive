@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { albumMetaFor, applyMediaVisibility, listAll, recomputeTree, refreshStats } from "@/lib/archive.server";
 import { normEmails } from "@/lib/visibility";
+import { displayName, emailsById, hasUnread, notify } from "@/lib/notify.server";
 import { PHOTON_REVERSE_URL, PHOTON_SEARCH_URL } from "@/lib/mapConfig";
 
 const forbidden = () => Object.assign(new Error("Forbidden"), { status: 403 });
@@ -57,6 +58,27 @@ export const finalizeMedia = createServerFn({ method: "POST" })
     const mine = page.items.filter((m) => m.created_by_id === context.user.id || isAdmin(context.user));
     const albums = await applyMediaVisibility(sr, mine);
     await refreshStats(sr, [...albums, ...(data.alsoRefresh || [])]);
+
+    // Let each album's creator know new photos arrived (one unread notice per album).
+    try {
+      const list = await sr.entities.Album.filter({ id: { $in: albums.slice(0, 20) } }, { limit: 20 });
+      const emailOf = await emailsById(sr);
+      const me = (context.user.email || "").toLowerCase();
+      for (const a of list.items) {
+        const email = emailOf.get(a.created_by_id);
+        if (!email || email === me) continue;
+        if (await hasUnread(sr, { user_email: email, type: "new_photos", related_album_id: a.id })) continue;
+        await notify(sr, {
+          email,
+          actor: displayName(context.user),
+          type: "new_photos",
+          message: `נוספו תמונות לאלבום "${a.name}"`,
+          albumId: a.id,
+        });
+      }
+    } catch {
+      /* notifications never block an upload */
+    }
     return { updated: mine.length };
   });
 
@@ -571,7 +593,10 @@ export const requestDuplicateRemoval = createServerFn({ method: "POST" })
       type: "duplicate_request",
       message: `${me} ביקש/ה להעביר ${data.removeIds.length} כפילויות של תמונה שהעלית לסל המחזור.`,
       related_item_id: keep.id,
+      related_item_ids: data.removeIds,
+      related_album_id: keep.album_id || "",
       read: false,
+      status: "pending",
     });
     return { ok: true };
   });

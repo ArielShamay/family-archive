@@ -6,6 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { useAllAlbums, useFamily } from "@/lib/queries";
 import { fullDate, SOURCE_LABEL, VIS_LABEL } from "@/lib/format";
 import AiSuggestionCard from "@/components/ai/AiSuggestionCard";
+import StoryList from "@/components/stories/StoryList";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 
@@ -127,6 +128,10 @@ export default function ViewerInfoPanel({ item, album, canEditItem, tags = [], c
         ) : (
           <p>{item.caption || "אין כיתוב"}</p>
         )}
+      </div>
+
+      <div className="pt-1">
+        <StoryList mediaId={item.id} canAdd={!!canTag} title="סיפורים על התמונה" compact />
       </div>
     </motion.div>
   );

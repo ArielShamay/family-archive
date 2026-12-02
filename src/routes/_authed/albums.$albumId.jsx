@@ -26,6 +26,7 @@ import UploadStartSheet from "@/components/upload/UploadStartSheet";
 import EmptyState from "@/components/common/EmptyState";
 import LocationSuggestion from "@/components/albums/LocationSuggestion";
 import AiAlbumSheet from "@/components/ai/AiAlbumSheet";
+import StoryList from "@/components/stories/StoryList";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authed/albums/$albumId")({
@@ -167,6 +168,7 @@ function AlbumPage() {
       {isTop && (subs.length > 0 || canAdd) && (
         <SubAlbumRow subs={subs} meta={meta} canAdd={canAdd} onNew={() => setDialog({ type: "sub" })} />
       )}
+      <StoryList albumId={album.id} canAdd={canAdd} title="סיפורים באלבום" />
       <AlbumToolbar
         showSubToggle={isTop && subs.length > 0}
         includeSubs={includeSubs}
