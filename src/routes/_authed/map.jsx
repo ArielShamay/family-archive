@@ -9,6 +9,8 @@ import MapSearchBox from "@/components/map/MapSearchBox";
 import YearRangeSlider from "@/components/map/YearRangeSlider";
 import AlbumMapSheet from "@/components/map/AlbumMapSheet";
 import { Skeleton } from "@/components/ui/skeleton";
+// Loaded with the route, so the map's own styles are already applied when it mounts.
+import "leaflet/dist/leaflet.css";
 
 const AlbumMap = lazy(() => import("@/components/map/AlbumMap"));
 
@@ -92,7 +94,7 @@ function MapPage() {
         </span>
       </div>
 
-      <div className="relative h-[58dvh] min-h-[360px] overflow-hidden rounded-3xl border border-border/60 bg-secondary shadow-polaroid lg:h-[calc(100dvh-260px)]">
+      <div className="relative h-[58vh] min-h-[360px] overflow-hidden rounded-3xl border border-border/60 bg-secondary shadow-polaroid lg:h-[calc(100vh-260px)]">
         <ClientOnly fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
           <Suspense fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
             <AlbumMap pins={visiblePins} selectedId={selectedId} view={view} onSelect={setSelectedId} />
@@ -123,22 +125,6 @@ function MapPage() {
           </div>
         )}
 
-        {!isPending && pins.length === 0 && (
-          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-            <div className="pointer-events-auto max-w-sm rounded-3xl glass-strong p-6 text-center shadow-glass">
-              <span className="floaty mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-golden-hour text-ink shadow-sun">
-                <MapIcon className="h-7 w-7" />
-              </span>
-              <p className="font-display text-[21px] font-semibold leading-tight">בואו נצמיד את הזיכרון הראשון למפה</p>
-              <p className="mt-1.5 text-sm text-muted-foreground">פותחים אלבום, מוסיפים מקום, והוא מופיע כאן כסיכה.</p>
-              <Link to="/" className="mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-golden-hour px-5 font-semibold text-ink shadow-sun">
-                <MapPin className="h-4 w-4" />
-                לאלבומים
-              </Link>
-            </div>
-          </div>
-        )}
-
         {selected && (
           <div className="fixed inset-x-3 bottom-20 z-30 max-h-[62vh] overflow-y-auto lg:absolute lg:inset-x-auto lg:bottom-4 lg:right-4 lg:max-h-[calc(100%-2rem)] lg:w-[380px]">
             <AlbumMapSheet
@@ -150,7 +136,24 @@ function MapPage() {
         )}
       </div>
 
-      <div className="mt-4 space-y-2">
+      <div className="mt-4 space-y-3">
+        {!isPending && pins.length === 0 && (
+          <div className="flex items-start gap-3 rounded-3xl border border-border/70 bg-card p-4 shadow-polaroid">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-golden-hour text-ink shadow-sun">
+              <MapIcon className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-[17px] font-semibold leading-tight">עוד אין מקומות על המפה</p>
+              <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
+                מקום נקבע מתוך אלבום: פותחים אלבום, מוסיפים לו מקום, והוא מופיע כאן כסיכה.
+              </p>
+            </div>
+            <Link to="/" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-golden-hour px-4 text-[14px] font-semibold text-ink shadow-sun">
+              <MapPin className="h-4 w-4" />
+              לאלבומים
+            </Link>
+          </div>
+        )}
         {activeRange && (
           <YearRangeSlider min={years.min} max={years.max} value={activeRange} onChange={setRange} />
         )}

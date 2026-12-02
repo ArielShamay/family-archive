@@ -16,11 +16,13 @@ export default function AppShell({ user, children }) {
       <div className="relative pb-28 lg:pb-10 lg:pr-[248px]">
         <MobileTopBar user={user} />
         <main className="mx-auto w-full max-w-[1400px] px-4 lg:px-8">
+          {/* Opacity only: a transform here would turn this wrapper into the containing block
+              for every position:fixed child (map sheet, upload panel, floating buttons). */}
           <motion.div
             key={pathname}
-            initial={{ opacity: 0, y: 14, scale: 0.995 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: DUR.base, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: DUR.base, ease: "easeOut" }}
           >
             {children}
           </motion.div>

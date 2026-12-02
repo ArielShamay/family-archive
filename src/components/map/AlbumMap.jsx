@@ -93,6 +93,28 @@ function PinLayer({ pins, selectedId, onSelect }) {
   });
 }
 
+// Leaflet measures its container once, at mount. Inside a lazily mounted page that box can
+// still be settling, which leaves the map blank with no tiles. Re-measure after mount and
+// whenever the box really changes.
+function MapSizer() {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    const fix = () => map.invalidateSize({ animate: false });
+    fix();
+    const timer = setTimeout(fix, 200);
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fix) : null;
+    observer?.observe(container);
+    window.addEventListener("resize", fix);
+    return () => {
+      clearTimeout(timer);
+      observer?.disconnect();
+      window.removeEventListener("resize", fix);
+    };
+  }, [map]);
+  return null;
+}
+
 function ViewController({ view }) {
   const map = useMap();
   useEffect(() => {
@@ -119,12 +141,13 @@ export default function AlbumMap({ pins, selectedId, view, onSelect }) {
       zoom={initial.zoom}
       zoomControl={false}
       attributionControl={false}
-      className="h-full w-full"
+      className="relative h-full w-full"
       worldCopyJump
     >
       <TileLayer url={TILE_URL} attribution={OSM_ATTRIBUTION} maxZoom={19} />
       <ZoomControl position="bottomleft" />
       <AttributionControl position="bottomleft" prefix={false} />
+      <MapSizer />
       <PinLayer pins={pins} selectedId={selectedId} onSelect={onSelect} />
       <ViewController view={view} />
     </MapContainer>

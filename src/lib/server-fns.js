@@ -199,20 +199,89 @@ const cachePlace = (key, value) => {
   placeCache.set(key, value);
 };
 
+// Single attempt: a slow or empty answer falls straight through to Nominatim instead of
+// making the person wait through a retry.
 async function photon(url) {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const res = await fetch(url, {
-        headers: { Accept: "application/json", "User-Agent": "FamilyArchive/1.0" },
-        signal: AbortSignal.timeout(6000),
-      });
-      if (res.ok) return await res.json();
-    } catch {
-      /* the geocoder is occasionally unavailable: retry once, then degrade */
-    }
-    if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
+  const res = await fetch(url, {
+    headers: { Accept: "application/json", "User-Agent": "FamilyArchive/1.0" },
+    signal: AbortSignal.timeout(3500),
+  });
+  if (!res.ok) throw new Error("photon unavailable");
+  const json = await res.json();
+  if (!json || !(json.features || []).length) throw new Error("photon empty");
+  return json;
+}
+
+// Photon handles Hebrew well, but its public instance is sometimes unreachable from server
+// networks. Nominatim (the official OSM geocoder) is the free fallback: same map data, no key.
+const NOMINATIM_SEARCH = "https://nominatim.openstreetmap.org/search";
+const NOMINATIM_REVERSE = "https://nominatim.openstreetmap.org/reverse";
+const ISRAEL_BOX = "34.2,33.4,35.9,29.4";
+
+async function nominatim(url) {
+  const res = await fetch(url, {
+    headers: { Accept: "application/json", "User-Agent": "FamilyArchive/1.0 (family photo archive)" },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!res.ok) throw new Error("nominatim unavailable");
+  const json = await res.json();
+  if (!json || json.error || (Array.isArray(json) && !json.length)) throw new Error("nominatim empty");
+  return json;
+}
+
+// One Nominatim row -> the same place shape the pickers use.
+function nominatimPlace(row) {
+  if (!row) return null;
+  const lat = Number(row.lat);
+  const lng = Number(row.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const a = row.address || {};
+  const display = String(row.display_name || "").split(",").map((p) => p.trim()).filter(Boolean);
+  // The settlement first: for an album's place name "תל אביב" helps more than a street.
+  const local = a.city || a.town || a.village || a.municipality || a.county || a.state;
+  const name = local || row.name || display[0];
+  if (!name) return null;
+  const extra = [a.city, a.town, a.village, a.municipality, a.county, a.state, a.country]
+    .filter((x, i, arr) => x && x !== name && arr.indexOf(x) === i);
+  const detail = extra.slice(0, 3).join(" · ") || display.filter((p) => p !== name).slice(0, 2).join(" · ");
+  const label = [name, extra[0]].filter(Boolean).slice(0, 2).join(", ") || name;
+  return { id: String(row.osm_id || row.place_id || `${lat},${lng}`), name, detail, label, lat, lng };
+}
+
+// Photon first, then Nominatim: a dead geocoder must never look like "no results".
+async function geocodeSearch(q) {
+  try {
+    const json = await photon(`${PHOTON_SEARCH_URL}?q=${encodeURIComponent(q)}&limit=6&lat=31.5&lon=35`);
+    const results = (json.features || []).map(placeOf).filter(Boolean);
+    if (results.length) return results;
+  } catch {
+    /* fall through to Nominatim */
   }
-  throw new Error("photon unavailable");
+  try {
+    const rows = await nominatim(
+      `${NOMINATIM_SEARCH}?q=${encodeURIComponent(q)}&format=jsonv2&limit=6&accept-language=he&viewbox=${ISRAEL_BOX}&bounded=0`,
+    );
+    return rows.map(nominatimPlace).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+// Reverse lookup for a tapped point or a photo's GPS.
+async function geocodeReverse(lat, lng) {
+  try {
+    const json = await photon(`${PHOTON_REVERSE_URL}?lat=${lat}&lon=${lng}&limit=1`);
+    const place = (json.features || []).map(placeOf).filter(Boolean)[0];
+    if (place) return place;
+  } catch {
+    /* fall through to Nominatim */
+  }
+  try {
+    const row = await nominatim(`${NOMINATIM_REVERSE}?lat=${lat}&lon=${lng}&format=jsonv2&accept-language=he`);
+    return nominatimPlace(row);
+  } catch {
+    return null;
+  }
 }
 
 // One Photon feature -> the shape the pickers use.
@@ -238,15 +307,11 @@ export const searchPlaces = createServerFn({ method: "POST" })
     const key = `q:${data.q.toLowerCase()}`;
     const hit = placeCache.get(key);
     if (hit) return hit;
-    try {
-      // lat/lon bias makes Israeli places win over same-named places elsewhere.
-      const json = await photon(`${PHOTON_SEARCH_URL}?q=${encodeURIComponent(data.q)}&limit=6&lat=31.5&lon=35`);
-      const out = { results: (json.features || []).map(placeOf).filter(Boolean) };
-      cachePlace(key, out);
-      return out;
-    } catch {
-      return { results: [] };
-    }
+    // The Israel bias makes local places win over same-named places elsewhere.
+    const results = await geocodeSearch(data.q);
+    const out = { results };
+    if (results.length) cachePlace(key, out);
+    return out;
   });
 
 export const reversePlace = createServerFn({ method: "POST" })
@@ -256,14 +321,10 @@ export const reversePlace = createServerFn({ method: "POST" })
     const key = `r:${data.lat.toFixed(3)},${data.lng.toFixed(3)}`;
     const hit = placeCache.get(key);
     if (hit) return hit;
-    try {
-      const json = await photon(`${PHOTON_REVERSE_URL}?lat=${data.lat}&lon=${data.lng}&limit=1`);
-      const out = { place: (json.features || []).map(placeOf).filter(Boolean)[0] || null };
-      cachePlace(key, out);
-      return out;
-    } catch {
-      return { place: null };
-    }
+    const place = await geocodeReverse(data.lat, data.lng);
+    const out = { place };
+    if (place) cachePlace(key, out);
+    return out;
   });
 
 // Light album list for the map: readable albums only, each with a cover this user is allowed to see.
@@ -386,13 +447,7 @@ export const suggestAlbumLocation = createServerFn({ method: "POST" })
     const lat = median(points.map((m) => m.gps_lat));
     const lng = median(points.map((m) => m.gps_lng));
 
-    let place = null;
-    try {
-      const json = await photon(`${PHOTON_REVERSE_URL}?lat=${lat}&lon=${lng}&limit=1`);
-      place = (json.features || []).map(placeOf).filter(Boolean)[0] || null;
-    } catch {
-      place = null;
-    }
+    const place = await geocodeReverse(lat, lng);
     return { suggestion: { lat, lng, name: place?.label || place?.name || null, photos: withGps, total } };
   });
 
