@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { ClientOnly } from "@tanstack/react-router";
-import { Calendar, Folder, Lock, MapPin, Upload, Users, X } from "lucide-react";
+import { ClientOnly, Link } from "@tanstack/react-router";
+import { Calendar, Folder, Lock, MapPin, Upload, UserRoundPlus, Users, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { useAllAlbums, useFamily } from "@/lib/queries";
 import { fullDate, SOURCE_LABEL, VIS_LABEL } from "@/lib/format";
+import AiSuggestionCard from "@/components/ai/AiSuggestionCard";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 
@@ -22,7 +23,7 @@ function Row({ icon: Icon, label, children }) {
   );
 }
 
-export default function ViewerInfoPanel({ item, album, canEditItem, onClose, onPatched }) {
+export default function ViewerInfoPanel({ item, album, canEditItem, tags = [], canTag, onTag, onClose, onPatched }) {
   const { data: albums } = useAllAlbums();
   const { data: family } = useFamily();
   const [caption, setCaption] = useState(item.caption || "");
@@ -75,7 +76,45 @@ export default function ViewerInfoPanel({ item, album, canEditItem, onClose, onP
         <Row icon={Folder} label={names.length > 1 ? "אלבומים" : "אלבום"}>{names.join(", ") || "—"}</Row>
         <Row icon={Upload} label="הועלה על ידי">{uploader?.name || "בן משפחה"}</Row>
         <Row icon={vis === "family" ? Users : Lock} label="מי רואה">{VIS_LABEL[vis]}</Row>
+        <Row icon={UserRoundPlus} label="אנשים בתמונה">
+          {tags.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {tags.map((t) => (
+                <Link
+                  key={t.id}
+                  to="/people/$personId"
+                  params={{ personId: t.person_id }}
+                  className="inline-flex h-8 items-center rounded-full bg-secondary px-2.5 text-[14px] hover:bg-accent"
+                >
+                  {t.name}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <span className="text-muted-foreground">עוד לא תויגו אנשים</span>
+          )}
+          {canTag && (
+            <Button variant="ghost" onClick={onTag} className="mt-1 h-10 rounded-md px-2 text-[15px]">
+              <UserRoundPlus className="h-4 w-4" />
+              תייג אנשים
+            </Button>
+          )}
+        </Row>
       </div>
+
+      {item.ai_status === "pending" && canEditItem && (
+        <div className="pt-3">
+          <AiSuggestionCard
+            item={item}
+            compact
+            onDone={(updated) => {
+              if (!updated) return onPatched({ ai_status: "skipped" });
+              onPatched({ caption: updated.caption, taken_at: updated.taken_at, taken_at_source: updated.taken_at_source, ai_status: "approved" });
+            }}
+          />
+        </div>
+      )}
+
       <div className="pt-3 space-y-2">
         <div className="text-sm text-muted-foreground">כיתוב</div>
         {canEditItem ? (

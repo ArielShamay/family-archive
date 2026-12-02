@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Images, Map, Search, Settings } from "lucide-react";
+import { GitBranch, Images, Map, Search, Settings } from "lucide-react";
 import UserAvatar from "@/components/layout/UserAvatar";
 import { useUnreadNotifications } from "@/lib/queries";
 
@@ -7,6 +7,7 @@ export const NAV_ITEMS = [
   { to: "/", label: "אלבומים", icon: Images, exact: true },
   { to: "/map", label: "מפה", icon: Map, soon: true },
   { to: "/search", label: "חיפוש", icon: Search },
+  { to: "/tree", label: "אנשים", icon: GitBranch },
 ];
 
 export default function NavRail({ user }) {

@@ -25,6 +25,7 @@ import PhotoViewer from "@/components/viewer/PhotoViewer";
 import UploadStartSheet from "@/components/upload/UploadStartSheet";
 import EmptyState from "@/components/common/EmptyState";
 import LocationSuggestion from "@/components/albums/LocationSuggestion";
+import AiAlbumSheet from "@/components/ai/AiAlbumSheet";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authed/albums/$albumId")({
@@ -216,6 +217,7 @@ function AlbumPage() {
       <AlbumFormSheet open={dialog?.type === "edit"} onOpenChange={close} album={album} parent={parent} />
       <AlbumFormSheet open={dialog?.type === "sub"} onOpenChange={close} parent={album} />
       <SharingDialog open={dialog?.type === "share"} onOpenChange={close} album={album} onSaved={afterChange} />
+      <AiAlbumSheet open={dialog?.type === "ai"} onOpenChange={close} album={album} onRan={afterChange} />
       <CoverPickerDialog open={dialog?.type === "cover"} onOpenChange={close} album={album} albumIds={ids} />
       <DeleteAlbumDialog open={dialog?.type === "delete"} onOpenChange={close} album={album} />
       <AlbumPickerDialog

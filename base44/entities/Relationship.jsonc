@@ -1,0 +1,92 @@
+{
+  "name": "Relationship",
+  "type": "object",
+  "properties": {
+    "person_a": {
+      "type": "string",
+      "description": "The parent / the first spouse / the first sibling"
+    },
+    "person_b": {
+      "type": "string",
+      "description": "The child / the second spouse / the second sibling"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "parent",
+        "spouse",
+        "sibling"
+      ],
+      "enumColors": [
+        "blue",
+        "pink",
+        "purple"
+      ],
+      "default": "parent"
+    }
+  },
+  "required": [
+    "person_a",
+    "person_b",
+    "type"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.family_role": "contributor"
+          }
+        },
+        {
+          "user_condition": {
+            "data.family_role": "viewer"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.family_role": "contributor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

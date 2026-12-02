@@ -32,6 +32,10 @@
           }
         }
       }
+    },
+    "person_id": {
+      "type": "string",
+      "description": "Which person in the family tree this account is"
     }
   }
 }

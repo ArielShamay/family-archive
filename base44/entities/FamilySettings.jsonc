@@ -1,0 +1,47 @@
+{
+  "name": "FamilySettings",
+  "type": "object",
+  "properties": {
+    "ai_monthly_cap": {
+      "type": "number",
+      "default": 200,
+      "description": "Maximum photos analyzed by AI per calendar month"
+    }
+  },
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.family_role": "contributor"
+          }
+        },
+        {
+          "user_condition": {
+            "data.family_role": "viewer"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

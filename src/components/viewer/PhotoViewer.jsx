@@ -1,16 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { useAuth } from "@/lib/AuthContext";
+import { canContribute } from "@/lib/queries";
+import { getMediaTags } from "@/lib/people-fns";
 import { getSignedUrl } from "@/lib/signedUrls";
 import { downloadOriginal } from "@/lib/mediaActions";
 import ZoomableMedia from "@/components/viewer/ZoomableMedia";
 import ViewerTopBar from "@/components/viewer/ViewerTopBar";
 import ViewerInfoPanel from "@/components/viewer/ViewerInfoPanel";
+import TagDialog from "@/components/people/TagDialog";
 
 export default function PhotoViewer({ start, neighbor, album, canEditItem, canSetCover, onClose, onAction }) {
+  const { user } = useAuth();
+  const taggable = canContribute(user);
   const [item, setItem] = useState(start.item);
   const [pendingDir, setPendingDir] = useState(null);
   const [info, setInfo] = useState(false);
+  const [tagging, setTagging] = useState(false);
+
+  const { data: tagData, refetch: refetchTags } = useQuery({
+    queryKey: ["tags", item.id],
+    queryFn: () => getMediaTags({ data: { mediaIds: [item.id] } }),
+  });
+  const tags = tagData?.tags?.[item.id] || [];
 
   const go = useCallback(
     (dir) => {
@@ -63,6 +77,7 @@ export default function PhotoViewer({ start, neighbor, album, canEditItem, canSe
       else onClose();
       return;
     }
+    if (type === "tag") return setTagging(true);
     onAction(type, item);
   }
 
@@ -76,7 +91,7 @@ export default function PhotoViewer({ start, neighbor, album, canEditItem, canSe
   return createPortal(
     <div className="fixed inset-0 z-50 bg-black text-white" role="dialog" aria-label="צפייה בתמונה">
       <ZoomableMedia item={item} originRect={start.rect} onSwipe={go} onClose={onClose} onSwipeUp={() => setInfo(true)} />
-      <ViewerTopBar item={item} canEditItem={edit} canSetCover={canSetCover} onClose={onClose} onInfo={() => setInfo((v) => !v)} onDownload={download} onAction={action} />
+      <ViewerTopBar item={item} canEditItem={edit} canSetCover={canSetCover} canTag={taggable} onClose={onClose} onInfo={() => setInfo((v) => !v)} onDownload={download} onAction={action} />
       <button type="button" aria-label="התמונה הקודמת" onClick={() => go("prev")} className={`${nav} right-3 ${item.is_video ? "flex" : "hidden md:flex"}`}>
         <ChevronRight className="h-7 w-7" />
       </button>
@@ -89,6 +104,9 @@ export default function PhotoViewer({ start, neighbor, album, canEditItem, canSe
           item={item}
           album={album}
           canEditItem={edit}
+          tags={tags}
+          canTag={taggable}
+          onTag={() => setTagging(true)}
           onClose={() => setInfo(false)}
           onPatched={(patch) => {
             setItem((p) => ({ ...p, ...patch }));
@@ -96,6 +114,14 @@ export default function PhotoViewer({ start, neighbor, album, canEditItem, canSe
           }}
         />
       )}
+      <TagDialog
+        open={tagging}
+        item={item}
+        onClose={() => {
+          setTagging(false);
+          refetchTags();
+        }}
+      />
     </div>,
     document.body,
   );

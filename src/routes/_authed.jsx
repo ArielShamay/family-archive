@@ -30,7 +30,12 @@ function AuthedLayout() {
     queryKey: ["membership", me?.id],
     queryFn: async () => {
       const r = await ensureMembership();
-      if (r.changed) await auth.refresh();
+      if (r.changed) {
+        await auth.refresh();
+        // The family role gates people and tree reads, so re-run them once it is set.
+        qc.invalidateQueries({ queryKey: ["people"] });
+        qc.invalidateQueries({ queryKey: ["tree"] });
+      }
       return r;
     },
     staleTime: Infinity,

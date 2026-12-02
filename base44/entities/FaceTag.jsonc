@@ -1,0 +1,84 @@
+{
+  "name": "FaceTag",
+  "type": "object",
+  "properties": {
+    "media_id": {
+      "type": "string"
+    },
+    "person_id": {
+      "type": "string"
+    },
+    "x": {
+      "type": "number",
+      "description": "Left edge, percent of the photo width"
+    },
+    "y": {
+      "type": "number",
+      "description": "Top edge, percent of the photo height"
+    },
+    "w": {
+      "type": "number",
+      "description": "Box width, percent"
+    },
+    "h": {
+      "type": "number",
+      "description": "Box height, percent"
+    }
+  },
+  "required": [
+    "media_id",
+    "person_id"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.family_role": "contributor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

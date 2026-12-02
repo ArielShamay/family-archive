@@ -144,6 +144,97 @@
     "deleted_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "ai_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "skipped"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ]
+    },
+    "ai_title": {
+      "type": "string"
+    },
+    "ai_description": {
+      "type": "string"
+    },
+    "ai_year_from": {
+      "type": "number"
+    },
+    "ai_year_to": {
+      "type": "number"
+    },
+    "ai_date_confidence": {
+      "type": "number"
+    },
+    "ai_place": {
+      "type": "string"
+    },
+    "ai_people_count": {
+      "type": "number"
+    },
+    "ai_people": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ai_visible_text": {
+      "type": "string"
+    },
+    "ai_text_language": {
+      "type": "string"
+    },
+    "ai_transcript_he": {
+      "type": "string"
+    },
+    "ai_tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ai_event_type": {
+      "type": "string",
+      "enum": [
+        "wedding",
+        "holiday",
+        "army",
+        "trip",
+        "birthday",
+        "memorial",
+        "everyday",
+        "other"
+      ],
+      "enumColors": [
+        "pink",
+        "yellow",
+        "green",
+        "blue",
+        "purple",
+        "gray",
+        "gray",
+        "gray"
+      ]
+    },
+    "ai_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ai_analyzed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ai_model": {
+      "type": "string"
     }
   },
   "required": [

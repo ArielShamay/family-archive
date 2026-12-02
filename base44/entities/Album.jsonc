@@ -136,6 +136,11 @@
     "last_activity_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "ai_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Analyze this album's photos with AI (costs credits)"
     }
   },
   "required": [

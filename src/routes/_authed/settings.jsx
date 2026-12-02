@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronLeft, Copy, LogOut, ShieldCheck, Trash2, Users } from "lucide-react";
+import { ChevronLeft, Copy, GitBranch, LogOut, ShieldCheck, Sparkles, Trash2, Users } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import ProfileCard from "@/components/settings/ProfileCard";
+import MyPersonCard from "@/components/settings/MyPersonCard";
+import AiCapCard from "@/components/settings/AiCapCard";
 import CirclesSection from "@/components/sharing/CirclesSection";
 
 export const Route = createFileRoute("/_authed/settings")({
@@ -16,8 +18,19 @@ function SettingsPage() {
     <div className="py-5 max-w-2xl space-y-5">
       <h1 className="font-heading font-bold text-[32px]">הגדרות</h1>
       <ProfileCard />
+      <MyPersonCard />
       <CirclesSection />
       <nav className="rounded-lg border bg-card divide-y overflow-hidden">
+        <Link to="/tree" className={row}>
+          <GitBranch className="h-5 w-5 text-primary" />
+          <span className="flex-1"><span className="block font-medium">העץ המשפחתי</span><span className="block text-sm text-muted-foreground">אנשים, קשרים וייבוא GEDCOM</span></span>
+          <ChevronLeft className="h-5 w-5 text-muted-foreground" />
+        </Link>
+        <Link to="/review" className={row}>
+          <Sparkles className="h-5 w-5 text-primary" />
+          <span className="flex-1"><span className="block font-medium">תור אישורים</span><span className="block text-sm text-muted-foreground">הצעות AI שמחכות לאישור</span></span>
+          <ChevronLeft className="h-5 w-5 text-muted-foreground" />
+        </Link>
         {user?.role === "admin" && (
           <Link to="/family" className={row}>
             <Users className="h-5 w-5 text-primary" />
@@ -42,6 +55,7 @@ function SettingsPage() {
           <span className="flex-1 font-medium">התנתקות</span>
         </button>
       </nav>
+      <AiCapCard />
       <section className="rounded-lg border bg-card p-4">
         <h2 className="flex items-center gap-2 font-heading text-[20px] font-bold">
           <ShieldCheck className="h-5 w-5 text-primary" />

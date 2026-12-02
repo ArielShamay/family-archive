@@ -1,4 +1,4 @@
-import { Copy, FolderPlus, ImagePlus, MapPin, MoreHorizontal, Pencil, Image as ImageIcon, Trash2, Users } from "lucide-react";
+import { Copy, FolderPlus, ImagePlus, MapPin, MoreHorizontal, Pencil, Image as ImageIcon, Sparkles, Trash2, Users } from "lucide-react";
 import { useSignedUrl } from "@/lib/signedUrls";
 import { hashToDataUrl } from "@/lib/thumbhashUrl";
 import { VisibilityLock } from "@/components/sharing/VisibilityInfo";
@@ -67,6 +67,7 @@ export default function AlbumHeader({ album, parent, canAdd, canManage, onAction
                 <DropdownMenuContent align="end" className="min-w-48">
                   <DropdownMenuItem className="h-11 gap-2" onSelect={() => onAction("edit")}><Pencil className="h-4 w-4" />עריכת פרטים</DropdownMenuItem>
                   <DropdownMenuItem className="h-11 gap-2" onSelect={() => onAction("cover")}><ImageIcon className="h-4 w-4" />החלפת תמונת אלבום</DropdownMenuItem>
+                  <DropdownMenuItem className="h-11 gap-2" onSelect={() => onAction("ai")}><Sparkles className="h-4 w-4" />ניתוח AI לתמונות</DropdownMenuItem>
                   <DropdownMenuItem className="h-11 gap-2" onSelect={() => onAction("duplicates")}><Copy className="h-4 w-4" />חיפוש כפילויות</DropdownMenuItem>
                   <DropdownMenuItem className="h-11 gap-2 text-destructive" onSelect={() => onAction("delete")}><Trash2 className="h-4 w-4" />מחיקת אלבום</DropdownMenuItem>
                 </DropdownMenuContent>
