@@ -9,10 +9,10 @@ import SearchedPlaceMarker from "@/components/map/SearchedPlaceMarker";
 
 const esc = (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-const pinIcon = (url, count, selected) =>
+const pinIcon = (url, count, selected, name) =>
   L.divIcon({
     className: "fa-pin-wrap",
-    html: `<div class="fa-pin${selected ? " is-selected" : ""}">${
+    html: `${name ? `<span class="fa-pin-name">${esc(name)}</span>` : ""}<div class="fa-pin${selected ? " is-selected" : ""}">${
       url
         ? `<img src="${esc(url)}" alt="" />`
         : `<span class="fa-pin-empty"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5" fill="currentColor" stroke="none"/><path d="M21 16l-5-5-6 6"/></svg></span>`
@@ -91,7 +91,7 @@ function PinLayer({ pins, selectedId, onSelect, onCluster }) {
       <Marker
         key={pin.id}
         position={[pin.lat, pin.lng]}
-        icon={pinIcon(pin.cover_url, pin.count, selected)}
+        icon={pinIcon(pin.cover_url, pin.count, selected, pin.name)}
         zIndexOffset={selected ? 1000 : 0}
         eventHandlers={{ click: () => onSelect(pin.id) }}
       />
