@@ -6,7 +6,7 @@ import { yearsRange } from "@/components/albums/AlbumCard";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-export default function AlbumHeader({ album, parent, canAdd, canManage, onAction }) {
+export default function AlbumHeader({ album, parent, canAdd, canManage, onAction, onPlace }) {
   const url = useSignedUrl(album.cover_media_id || album.auto_cover_media_id, "thumb");
   const bg = url || hashToDataUrl(album.cover_thumbhash);
   const place = album.location_inherited && parent ? parent.place_name : album.place_name;
@@ -26,7 +26,24 @@ export default function AlbumHeader({ album, parent, canAdd, canManage, onAction
           <h1 className="font-heading font-bold text-[28px] md:text-[32px] leading-tight">{album.name}</h1>
           <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{meta.join(" · ")}</span>
-            {place && <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" />{place}</span>}
+            {place ? (
+              <button
+                type="button"
+                onClick={onPlace}
+                className="inline-flex items-center gap-1 rounded-md hover:text-primary hover:underline"
+                title="הצגה על המפה"
+              >
+                <MapPin className="h-4 w-4" />
+                {place}
+              </button>
+            ) : (
+              canManage && (
+                <button type="button" onClick={() => onAction("edit")} className="inline-flex items-center gap-1 hover:text-primary">
+                  <MapPin className="h-4 w-4" />
+                  הוספת מקום
+                </button>
+              )
+            )}
             {vis !== "family" && <span className="inline-flex items-center gap-1"><Lock className="h-4 w-4" />{VIS_LABEL[vis]}</span>}
           </p>
           {album.description && <p className="mt-2 max-w-2xl">{album.description}</p>}

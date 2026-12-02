@@ -6,12 +6,12 @@ import { base44 } from "@/api/base44Client";
 import { recomputeVisibility } from "@/lib/server-fns";
 import { TYPE_LABEL } from "@/lib/format";
 import VisibilityPicker from "@/components/albums/VisibilityPicker";
+import PlacePicker from "@/components/places/PlacePicker";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 
 const initial = (album, parent) => ({
@@ -19,6 +19,8 @@ const initial = (album, parent) => ({
   type: album?.type || (parent ? "event" : "place"),
   description: album?.description || "",
   place_name: album?.place_name || "",
+  lat: album?.lat ?? null,
+  lng: album?.lng ?? null,
   location_inherited: album ? !!album.location_inherited : !!parent,
   visibility: album?.visibility || parent?.visibility || "family",
   allowed_emails: album?.allowed_emails || parent?.allowed_emails || [],
@@ -43,7 +45,10 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent }) {
     try {
       const payload = {
         name: f.name.trim(), type: f.type, description: f.description,
-        location_inherited: f.location_inherited, place_name: f.location_inherited ? null : f.place_name,
+        location_inherited: f.location_inherited,
+        place_name: f.location_inherited ? null : f.place_name || null,
+        lat: f.location_inherited ? null : f.lat ?? null,
+        lng: f.location_inherited ? null : f.lng ?? null,
         visibility: f.visibility, allowed_emails: f.visibility === "selected" ? f.allowed_emails : [],
       };
       if (album) {
@@ -61,6 +66,7 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent }) {
         navigate({ to: "/albums/$albumId", params: { albumId: created.id } });
       }
       qc.invalidateQueries({ queryKey: ["albums"] });
+      qc.invalidateQueries({ queryKey: ["map"] });
       onOpenChange(false);
     } catch (err) {
       toast.error(err?.status === 403 ? "אין לך הרשאה ליצור או לערוך אלבומים" : "השמירה נכשלה, נסו שוב");
@@ -97,15 +103,7 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="album-place">מקום</Label>
-            {parent && (
-              <label className="flex items-center justify-between gap-3 min-h-12">
-                <span>אותו מקום כמו "{parent.name}"</span>
-                <Switch checked={f.location_inherited} onCheckedChange={(v) => set({ location_inherited: v })} />
-              </label>
-            )}
-            {!f.location_inherited && (
-              <Input id="album-place" value={f.place_name} onChange={(e) => set({ place_name: e.target.value })} placeholder="למשל: דלתון, הגליל העליון" className="h-12 text-[17px]" />
-            )}
+            <PlacePicker value={f} onChange={set} parent={parent} />
           </div>
           {album && (
             <div className="grid grid-cols-2 gap-3">

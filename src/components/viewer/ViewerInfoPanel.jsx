@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { ClientOnly } from "@tanstack/react-router";
 import { Calendar, Folder, Lock, MapPin, Upload, Users, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { base44 } from "@/api/base44Client";
@@ -6,6 +7,8 @@ import { useAllAlbums, useFamily } from "@/lib/queries";
 import { fullDate, SOURCE_LABEL, VIS_LABEL } from "@/lib/format";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+
+const StaticMapThumb = lazy(() => import("@/components/places/StaticMapThumb"));
 
 function Row({ icon: Icon, label, children }) {
   return (
@@ -57,7 +60,18 @@ export default function ViewerInfoPanel({ item, album, canEditItem, onClose, onP
           {fullDate(item.taken_at)}
           <span className="block text-sm text-muted-foreground">{SOURCE_LABEL[item.taken_at_source] || ""}</span>
         </Row>
-        {place && <Row icon={MapPin} label="מקום">{place}</Row>}
+        {place && (
+          <Row icon={MapPin} label="מקום">
+            {place}
+            {item.gps_lat != null && item.gps_lng != null && (
+              <ClientOnly fallback={<div className="mt-2 h-32 rounded-md bg-secondary" />}>
+                <Suspense fallback={<div className="mt-2 h-32 animate-pulse rounded-md bg-secondary" />}>
+                  <StaticMapThumb lat={item.gps_lat} lng={item.gps_lng} />
+                </Suspense>
+              </ClientOnly>
+            )}
+          </Row>
+        )}
         <Row icon={Folder} label={names.length > 1 ? "אלבומים" : "אלבום"}>{names.join(", ") || "—"}</Row>
         <Row icon={Upload} label="הועלה על ידי">{uploader?.name || "בן משפחה"}</Row>
         <Row icon={vis === "family" ? Users : Lock} label="מי רואה">{VIS_LABEL[vis]}</Row>

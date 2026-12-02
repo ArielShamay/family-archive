@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { applyMediaVisibility, listAll, recomputeTree, refreshStats } from "@/lib/archive.server";
+import { PHOTON_REVERSE_URL, PHOTON_SEARCH_URL } from "@/lib/mapConfig";
 
 const forbidden = () => Object.assign(new Error("Forbidden"), { status: 403 });
 const isAdmin = (u) => u.role === "admin";
@@ -165,4 +166,183 @@ export const removeMember = createServerFn({ method: "POST" })
     if (data.userId) await sr.entities.User.delete(data.userId);
     if (data.inviteId) await sr.entities.Invitation.delete(data.inviteId);
     return { ok: true };
+  });
+
+// ---------- Places and the world map ----------
+
+const placeCache = new Map();
+const cachePlace = (key, value) => {
+  if (placeCache.size > 300) placeCache.clear();
+  placeCache.set(key, value);
+};
+
+async function photon(url) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: "application/json", "User-Agent": "FamilyArchive/1.0" },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) return await res.json();
+    } catch {
+      /* the geocoder is occasionally unavailable: retry once, then degrade */
+    }
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
+  }
+  throw new Error("photon unavailable");
+}
+
+// One Photon feature -> the shape the pickers use.
+function placeOf(feature) {
+  const p = feature?.properties || {};
+  const lng = feature?.geometry?.coordinates?.[0];
+  const lat = feature?.geometry?.coordinates?.[1];
+  if (lat == null || lng == null) return null;
+  const name = p.name || p.street || p.city || p.county || p.state || "";
+  if (!name) return null;
+  const detail = [p.city || p.county, p.state, p.country].filter((x, i, arr) => x && x !== name && arr.indexOf(x) === i).join(" · ");
+  const label = [name, p.city || p.county || p.state, p.country]
+    .filter((x, i, arr) => x && x !== name && arr.indexOf(x) === i)
+    .slice(0, 2)
+    .join(", ");
+  return { id: String(p.osm_id || `${lat},${lng}`), name, detail, label: label || name, lat, lng };
+}
+
+export const searchPlaces = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ q: z.string().trim().min(2).max(80) }))
+  .handler(async ({ data }) => {
+    const key = `q:${data.q.toLowerCase()}`;
+    const hit = placeCache.get(key);
+    if (hit) return hit;
+    try {
+      // lat/lon bias makes Israeli places win over same-named places elsewhere.
+      const json = await photon(`${PHOTON_SEARCH_URL}?q=${encodeURIComponent(data.q)}&limit=6&lat=31.5&lon=35`);
+      const out = { results: (json.features || []).map(placeOf).filter(Boolean) };
+      cachePlace(key, out);
+      return out;
+    } catch {
+      return { results: [] };
+    }
+  });
+
+export const reversePlace = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }))
+  .handler(async ({ data }) => {
+    const key = `r:${data.lat.toFixed(3)},${data.lng.toFixed(3)}`;
+    const hit = placeCache.get(key);
+    if (hit) return hit;
+    try {
+      const json = await photon(`${PHOTON_REVERSE_URL}?lat=${data.lat}&lon=${data.lng}&limit=1`);
+      const out = { place: (json.features || []).map(placeOf).filter(Boolean)[0] || null };
+      cachePlace(key, out);
+      return out;
+    } catch {
+      return { place: null };
+    }
+  });
+
+// Light album list for the map: readable albums only, each with a cover this user is allowed to see.
+export const getMapAlbums = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const base = context.getBase44();
+    const albums = (await base.entities.Album.list({ sort: "name", limit: 500 })).items;
+    const photos = (await base.entities.MediaItem.filter({ deleted_at: null }, { sort: "-taken_at", limit: 400 })).items;
+
+    const visible = new Map();
+    const newest = new Map();
+    const note = (m) => {
+      if (!m?.id) return;
+      visible.set(m.id, m);
+      if (m.album_id && !newest.has(m.album_id)) newest.set(m.album_id, m);
+    };
+    photos.forEach(note);
+
+    // Albums whose photos weren't in that first page: check their stored cover is readable.
+    const wanted = albums
+      .flatMap((a) => [a.cover_media_id, a.auto_cover_media_id])
+      .filter((id) => id && !visible.has(id));
+    if (wanted.length) {
+      try {
+        const page = await base.entities.MediaItem.filter({ id: { $in: [...new Set(wanted)].slice(0, 300) } }, { limit: 300 });
+        page.items.forEach(note);
+      } catch {
+        /* a stale cover id must never break the whole map */
+      }
+    }
+
+    return albums.map((a) => {
+      // The chosen cover first, then the album's automatic cover, then the newest photo this user may see.
+      const found =
+        (a.cover_media_id && visible.get(a.cover_media_id)) ||
+        (a.auto_cover_media_id && visible.get(a.auto_cover_media_id)) ||
+        newest.get(a.id) ||
+        null;
+      return {
+        id: a.id,
+        name: a.name,
+        parent_album_id: a.parent_album_id || null,
+        lat: a.lat ?? null,
+        lng: a.lng ?? null,
+        place_name: a.place_name || null,
+        location_inherited: !!a.location_inherited,
+        date_start: a.date_start || null,
+        date_end: a.date_end || null,
+        photo_count: a.photo_count || 0,
+        cover_photo_id: found?.id || null,
+        cover_thumbhash: found?.thumbhash || a.cover_thumbhash || null,
+      };
+    });
+  });
+
+export const getAlbumPhotos = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ albumId: z.string().max(64), limit: z.number().int().min(1).max(12).optional() }))
+  .handler(async ({ data, context }) => {
+    const page = await context
+      .getBase44()
+      .entities.MediaItem.filter({ album_id: data.albumId, deleted_at: null }, { sort: "-taken_at", limit: data.limit || 6 });
+    return page.items;
+  });
+
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+// Suggests a place for an album whose photos mostly carry GPS.
+export const suggestAlbumLocation = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ albumId: z.string().max(64) }))
+  .handler(async ({ data, context }) => {
+    const base = context.getBase44();
+    const album = await base.entities.Album.get(data.albumId).catch(() => null);
+    if (!album || album.lat != null) return { suggestion: null };
+
+    const [withGps, total, page] = await Promise.all([
+      base.entities.MediaItem.count({ album_id: album.id, deleted_at: null, gps_lat: { $exists: true } }),
+      base.entities.MediaItem.count({ album_id: album.id, deleted_at: null }),
+      base.entities.MediaItem.filter(
+        { album_id: album.id, deleted_at: null, gps_lat: { $exists: true } },
+        { sort: "-taken_at", limit: 60 },
+      ),
+    ]);
+    if (total < 3 || withGps < 3 || withGps * 2 < total) return { suggestion: null };
+
+    const points = page.items.filter((m) => m.gps_lat != null && m.gps_lng != null);
+    if (!points.length) return { suggestion: null };
+    const lat = median(points.map((m) => m.gps_lat));
+    const lng = median(points.map((m) => m.gps_lng));
+
+    let place = null;
+    try {
+      const json = await photon(`${PHOTON_REVERSE_URL}?lat=${lat}&lon=${lng}&limit=1`);
+      place = (json.features || []).map(placeOf).filter(Boolean)[0] || null;
+    } catch {
+      place = null;
+    }
+    return { suggestion: { lat, lng, name: place?.label || place?.name || null, photos: withGps, total } };
   });

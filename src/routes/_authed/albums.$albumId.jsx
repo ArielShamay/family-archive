@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/AuthContext";
 import { canContribute, canEdit, useAlbum, useSubAlbums } from "@/lib/queries";
@@ -23,6 +23,8 @@ import MediaPrivacyDialog from "@/components/media/MediaPrivacyDialog";
 import PhotoViewer from "@/components/viewer/PhotoViewer";
 import UploadStartSheet from "@/components/upload/UploadStartSheet";
 import EmptyState from "@/components/common/EmptyState";
+import LocationSuggestion from "@/components/albums/LocationSuggestion";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authed/albums/$albumId")({
   component: AlbumPage,
@@ -32,6 +34,7 @@ export const Route = createFileRoute("/_authed/albums/$albumId")({
 function AlbumPage() {
   const { albumId } = Route.useParams();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: album, isPending } = useAlbum(albumId);
   const { data: parent } = useAlbum(album?.parent_album_id);
@@ -129,7 +132,31 @@ function AlbumPage() {
   return (
     <div className="pb-8">
       <Breadcrumbs album={album} parent={parent} />
-      <AlbumHeader album={album} parent={parent} canAdd={canAdd} canManage={canManage} onAction={headerAction} />
+      <AlbumHeader
+        album={album}
+        parent={parent}
+        canAdd={canAdd}
+        canManage={canManage}
+        onAction={headerAction}
+        onPlace={() =>
+          navigate({
+            to: "/map",
+            search: { album: album.location_inherited && album.parent_album_id ? album.parent_album_id : album.id },
+          })
+        }
+      />
+      <LocationSuggestion album={album} canManage={canManage} />
+      {album && album.lat == null && !album.photo_count && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-dashed px-4 py-3 text-sm text-muted-foreground">
+          <MapPin className="h-4 w-4" />
+          הוסף מיקום כדי לראות את האלבום על המפה
+          {canManage && (
+            <Button variant="ghost" className="h-9 rounded-md text-sm" onClick={() => setDialog({ type: "edit" })}>
+              הוספת מיקום
+            </Button>
+          )}
+        </div>
+      )}
       {isTop && (subs.length > 0 || canAdd) && <SubAlbumRow subs={subs} canAdd={canAdd} onNew={() => setDialog({ type: "sub" })} />}
       <AlbumToolbar
         showSubToggle={isTop && subs.length > 0}

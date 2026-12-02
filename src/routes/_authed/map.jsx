@@ -1,25 +1,160 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Map, Images } from "lucide-react";
-import EmptyState from "@/components/common/EmptyState";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Globe2, MapPin, Map as MapIcon } from "lucide-react";
+import { getMapAlbums, getSignedUrls } from "@/lib/server-fns";
+import { buildPins, overlapsRange, yearOf } from "@/lib/mapPins";
+import { ISRAEL_VIEW, OSM_COPYRIGHT_URL, WORLD_VIEW } from "@/lib/mapConfig";
+import MapSearchBox from "@/components/map/MapSearchBox";
+import YearRangeSlider from "@/components/map/YearRangeSlider";
+import AlbumMapSheet from "@/components/map/AlbumMapSheet";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const AlbumMap = lazy(() => import("@/components/map/AlbumMap"));
 
 export const Route = createFileRoute("/_authed/map")({
+  validateSearch: (search) => ({ album: typeof search.album === "string" ? search.album : undefined }),
   component: MapPage,
   head: () => ({ meta: [{ title: "מפה · הארכיון המשפחתי" }] }),
 });
 
+const quickBtn =
+  "flex h-11 items-center gap-1.5 rounded-md border bg-card px-3 text-[15px] font-medium shadow-float hover:bg-secondary";
+
 function MapPage() {
-  const navigate = useNavigate();
+  const { album: focusId } = Route.useSearch();
+  const { data: albums = [], isPending } = useQuery({
+    queryKey: ["map", "albums"],
+    queryFn: () => getMapAlbums(),
+    staleTime: 60 * 1000,
+  });
+
+  const [selectedId, setSelectedId] = useState(null);
+  const [range, setRange] = useState(null);
+  const [view, setView] = useState(null);
+  const [covers, setCovers] = useState({});
+
+  // Every pin cover is signed in one batch.
+  useEffect(() => {
+    const ids = [...new Set(albums.map((a) => a.cover_photo_id).filter(Boolean))].slice(0, 200);
+    if (!ids.length) return setCovers({});
+    let alive = true;
+    getSignedUrls({ data: { ids, variant: "thumb" } })
+      .then((res) => alive && setCovers(res.urls))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [albums]);
+
+  const pins = useMemo(
+    () => buildPins(albums).map((p) => ({ ...p, cover_url: covers[p.cover_photo_id] || null })),
+    [albums, covers],
+  );
+
+  const years = useMemo(() => {
+    const found = albums.flatMap((a) => [yearOf(a.date_start), yearOf(a.date_end)]).filter(Boolean);
+    const now = new Date().getFullYear();
+    if (!found.length) return pins.length ? { min: 1950, max: now } : null;
+    return { min: Math.min(...found), max: Math.max(...found, now) };
+  }, [albums, pins.length]);
+
+  const activeRange = years ? range || [years.min, years.max] : null;
+  const visiblePins = activeRange ? pins.filter((p) => overlapsRange(p, activeRange[0], activeRange[1])) : pins;
+
+  const selected = albums.find((a) => a.id === selectedId) || null;
+  const selectedPin = pins.find((p) => p.id === selectedId) || null;
+  const subAlbums = selected ? albums.filter((a) => a.parent_album_id === selected.id) : [];
+
+  const goTo = (target) => setView({ ...target, ts: Date.now() });
+
+  const focusAlbum = (id) => {
+    const pin = pins.find((p) => p.id === id);
+    if (pin) goTo({ lat: pin.lat, lng: pin.lng, zoom: 13 });
+    setSelectedId(id);
+  };
+
+  // Arriving from an album screen: centre on it and open its card.
+  useEffect(() => {
+    if (!focusId || !albums.length) return;
+    const pin = pins.find((p) => p.id === focusId);
+    if (pin) setView({ lat: pin.lat, lng: pin.lng, zoom: 13, ts: Date.now() });
+    setSelectedId(focusId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId, albums.length, pins.length]);
+
   return (
-    <div className="py-5">
-      <h1 className="font-heading font-bold text-[32px] mb-5">מפה</h1>
-      <EmptyState
-        icon={Map}
-        title="המפה בדרך"
-        text="בקרוב כל הטיולים והתמונות יופיעו כאן על מפת העולם, לפי המקום שבו צולמו."
-        actionLabel="חזרה לאלבומים"
-        actionIcon={Images}
-        onAction={() => navigate({ to: "/" })}
-      />
+    <div className="py-4">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <h1 className="font-heading text-[26px] font-bold lg:text-[32px]">מפה</h1>
+        <span className="text-sm text-muted-foreground">
+          {visiblePins.length === 1 ? "מקום אחד" : `${visiblePins.length} מקומות`}
+        </span>
+      </div>
+
+      <div className="relative h-[58dvh] min-h-[360px] overflow-hidden rounded-lg border bg-secondary lg:h-[calc(100dvh-260px)]">
+        <ClientOnly fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
+          <Suspense fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
+            <AlbumMap pins={visiblePins} selectedId={selectedId} view={view} onSelect={setSelectedId} />
+          </Suspense>
+        </ClientOnly>
+
+        <div className="absolute inset-x-3 top-3 z-20 lg:inset-x-auto lg:left-3 lg:w-80">
+          <MapSearchBox albums={albums} onPickAlbum={focusAlbum} onPickPlace={(p) => goTo({ lat: p.lat, lng: p.lng, zoom: 12 })} />
+        </div>
+
+        <div className="absolute right-3 top-[70px] z-20 flex gap-2 lg:top-3">
+          <button type="button" className={quickBtn} onClick={() => goTo(ISRAEL_VIEW)}>
+            <MapPin className="h-4 w-4 text-primary" />
+            ישראל
+          </button>
+          <button type="button" className={quickBtn} onClick={() => goTo(WORLD_VIEW)}>
+            <Globe2 className="h-4 w-4 text-primary" />
+            כל העולם
+          </button>
+        </div>
+
+        {isPending && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-secondary/60">
+            <div className="flex items-center gap-2 rounded-md border bg-card px-4 py-3 text-sm shadow-float">
+              <Skeleton className="h-4 w-4 rounded-full" />
+              טוען את האלבומים...
+            </div>
+          </div>
+        )}
+
+        {!isPending && pins.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+            <div className="pointer-events-auto max-w-sm rounded-lg border bg-card p-5 text-center shadow-float">
+              <MapIcon className="mx-auto mb-2 h-6 w-6 text-primary" />
+              <p className="font-heading text-lg font-bold">עוד אין מקומות על המפה</p>
+              <p className="mt-1 text-sm text-muted-foreground">כשתשייך מקום לאלבום, הוא יופיע כאן.</p>
+            </div>
+          </div>
+        )}
+
+        {selected && (
+          <div className="fixed inset-x-3 bottom-20 z-30 max-h-[62vh] overflow-y-auto lg:absolute lg:inset-x-auto lg:bottom-4 lg:right-4 lg:max-h-[calc(100%-2rem)] lg:w-[380px]">
+            <AlbumMapSheet
+              album={{ ...selected, count: selectedPin?.count ?? selected.photo_count }}
+              subAlbums={subAlbums}
+              onClose={() => setSelectedId(null)}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="mt-4 space-y-2">
+        {activeRange && (
+          <YearRangeSlider min={years.min} max={years.max} value={activeRange} onChange={setRange} />
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer" className="hover:underline">
+            © OpenStreetMap contributors
+          </a>
+          <span>מפה חופשית, בלי מפתח API</span>
+        </div>
+      </div>
     </div>
   );
 }
