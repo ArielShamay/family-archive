@@ -199,119 +199,54 @@ const cachePlace = (key, value) => {
   placeCache.set(key, value);
 };
 
-// Single attempt: a slow or empty answer falls straight through to Nominatim instead of
-// making the person wait through a retry.
+// Photon supports autocomplete. Do not send autocomplete traffic to public Nominatim.
 async function photon(url) {
   const res = await fetch(url, {
     headers: { Accept: "application/json", "User-Agent": "FamilyArchive/1.0" },
-    signal: AbortSignal.timeout(3500),
+    signal: AbortSignal.timeout(4000),
   });
-  if (!res.ok) throw new Error("photon unavailable");
-  const json = await res.json();
-  if (!json || !(json.features || []).length) throw new Error("photon empty");
-  return json;
+  if (!res.ok) throw new Error("Place search unavailable");
+  return res.json();
 }
 
-// Photon handles Hebrew well, but its public instance is sometimes unreachable from server
-// networks. Nominatim (the official OSM geocoder) is the free fallback: same map data, no key.
-const NOMINATIM_SEARCH = "https://nominatim.openstreetmap.org/search";
-const NOMINATIM_REVERSE = "https://nominatim.openstreetmap.org/reverse";
-const ISRAEL_BOX = "34.2,33.4,35.9,29.4";
-
-async function nominatim(url) {
-  const res = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "FamilyArchive/1.0 (family photo archive)" },
-    signal: AbortSignal.timeout(7000),
-  });
-  if (!res.ok) throw new Error("nominatim unavailable");
-  const json = await res.json();
-  if (!json || json.error || (Array.isArray(json) && !json.length)) throw new Error("nominatim empty");
-  return json;
-}
-
-// One Nominatim row -> the same place shape the pickers use.
-function nominatimPlace(row) {
-  if (!row) return null;
-  const lat = Number(row.lat);
-  const lng = Number(row.lon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  const a = row.address || {};
-  const display = String(row.display_name || "").split(",").map((p) => p.trim()).filter(Boolean);
-  // The settlement first: for an album's place name "תל אביב" helps more than a street.
-  const local = a.city || a.town || a.village || a.municipality || a.county || a.state;
-  const name = local || row.name || display[0];
-  if (!name) return null;
-  const extra = [a.city, a.town, a.village, a.municipality, a.county, a.state, a.country]
-    .filter((x, i, arr) => x && x !== name && arr.indexOf(x) === i);
-  const detail = extra.slice(0, 3).join(" · ") || display.filter((p) => p !== name).slice(0, 2).join(" · ");
-  const label = [name, extra[0]].filter(Boolean).slice(0, 2).join(", ") || name;
-  return { id: String(row.osm_id || row.place_id || `${lat},${lng}`), name, detail, label, lat, lng };
-}
-
-// Photon first, then Nominatim: a dead geocoder must never look like "no results".
 async function geocodeSearch(q) {
-  try {
-    const json = await photon(`${PHOTON_SEARCH_URL}?q=${encodeURIComponent(q)}&limit=6&lat=31.5&lon=35`);
-    const results = (json.features || []).map(placeOf).filter(Boolean);
-    if (results.length) return results;
-  } catch {
-    /* fall through to Nominatim */
-  }
-  try {
-    const rows = await nominatim(
-      `${NOMINATIM_SEARCH}?q=${encodeURIComponent(q)}&format=jsonv2&limit=6&accept-language=he&viewbox=${ISRAEL_BOX}&bounded=0`,
-    );
-    return rows.map(nominatimPlace).filter(Boolean);
-  } catch {
-    return [];
-  }
+  const json = await photon(`${PHOTON_SEARCH_URL}?q=${encodeURIComponent(q)}&limit=6&lat=31.5&lon=35`);
+  return (json.features || []).map(placeOf).filter(Boolean);
 }
 
-// Reverse lookup for a tapped point or a photo's GPS.
 async function geocodeReverse(lat, lng) {
-  try {
-    const json = await photon(`${PHOTON_REVERSE_URL}?lat=${lat}&lon=${lng}&limit=1`);
-    const place = (json.features || []).map(placeOf).filter(Boolean)[0];
-    if (place) return place;
-  } catch {
-    /* fall through to Nominatim */
-  }
-  try {
-    const row = await nominatim(`${NOMINATIM_REVERSE}?lat=${lat}&lon=${lng}&format=jsonv2&accept-language=he`);
-    return nominatimPlace(row);
-  } catch {
-    return null;
-  }
+  const json = await photon(`${PHOTON_REVERSE_URL}?lat=${lat}&lon=${lng}&limit=1`);
+  return (json.features || []).map(placeOf).filter(Boolean)[0] || null;
 }
 
-// One Photon feature -> the shape the pickers use.
 function placeOf(feature) {
   const p = feature?.properties || {};
-  const lng = feature?.geometry?.coordinates?.[0];
-  const lat = feature?.geometry?.coordinates?.[1];
-  if (lat == null || lng == null) return null;
+  const [lng, lat] = feature?.geometry?.coordinates || [];
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   const name = p.name || p.street || p.city || p.county || p.state || "";
   if (!name) return null;
-  const detail = [p.city || p.county, p.state, p.country].filter((x, i, arr) => x && x !== name && arr.indexOf(x) === i).join(" · ");
-  const label = [name, p.city || p.county || p.state, p.country]
-    .filter((x, i, arr) => x && x !== name && arr.indexOf(x) === i)
-    .slice(0, 2)
-    .join(", ");
-  return { id: String(p.osm_id || `${lat},${lng}`), name, detail, label: label || name, lat, lng };
+  const extra = [p.city || p.county, p.state, p.country]
+    .filter((value, i, all) => value && value !== name && all.indexOf(value) === i);
+  return { id: `${p.osm_type || ""}${p.osm_id || `${lat},${lng}`}`, name,
+    detail: extra.join(" · "), label: [name, ...extra.slice(0, 1)].join(", "), lat, lng };
 }
 
 export const searchPlaces = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .inputValidator(z.object({ q: z.string().trim().min(2).max(80) }))
-  .handler(async ({ data }) => {
+  .inputValidator(z.object({ q: z.string().trim().min(2).max(80), includeAlbums: z.boolean().optional() }))
+  .handler(async ({ data, context }) => {
     const key = `q:${data.q.toLowerCase()}`;
-    const hit = placeCache.get(key);
-    if (hit) return hit;
-    // The Israel bias makes local places win over same-named places elsewhere.
-    const results = await geocodeSearch(data.q);
-    const out = { results };
-    if (results.length) cachePlace(key, out);
-    return out;
+    const pattern = data.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const [found, albumPage] = await Promise.all([
+      placeCache.has(key) ? placeCache.get(key) : geocodeSearch(data.q)
+        .then((results) => ({ results, unavailable: false }))
+        .catch(() => ({ results: [], unavailable: true })),
+      data.includeAlbums ? context.getBase44().entities.Album.filter({ $or: [
+        { name: { $regex: pattern, $options: "i" } }, { place_name: { $regex: pattern, $options: "i" } },
+      ] }, { sort: "name", limit: 4 }) : { items: [] },
+    ]);
+    if (found.results.length) cachePlace(key, found);
+    return { ...found, albums: albumPage.items.map((a) => ({ id: a.id, name: a.name, place_name: a.place_name })) };
   });
 
 export const reversePlace = createServerFn({ method: "POST" })
@@ -319,11 +254,9 @@ export const reversePlace = createServerFn({ method: "POST" })
   .inputValidator(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }))
   .handler(async ({ data }) => {
     const key = `r:${data.lat.toFixed(3)},${data.lng.toFixed(3)}`;
-    const hit = placeCache.get(key);
-    if (hit) return hit;
-    const place = await geocodeReverse(data.lat, data.lng);
-    const out = { place };
-    if (place) cachePlace(key, out);
+    if (placeCache.has(key)) return placeCache.get(key);
+    const out = { place: await geocodeReverse(data.lat, data.lng) };
+    if (out.place) cachePlace(key, out);
     return out;
   });
 
@@ -370,18 +303,15 @@ export const getMapAlbums = createServerFn({ method: "GET" })
       }
       return false;
     };
-    const counts = {};
     const targets = albums.filter(contributes);
-    for (let i = 0; i < targets.length; i += 8) {
-      await Promise.all(
-        targets.slice(i, i + 8).map(async (a) => {
-          counts[a.id] = await base.entities.MediaItem.count({
-            album_id: { $in: [a.id, ...(childMap[a.id] || [])] },
-            deleted_at: null,
-          });
-        }),
-      );
-    }
+    const grouped = targets.length ? await base.entities.MediaItem.aggregate({
+      query: { deleted_at: null, album_id: { $in: targets.map((a) => a.id) } },
+      groupBy: "album_id",
+    }) : { rows: [] };
+    const ownCounts = new Map(grouped.rows.map((row) => [row.album_id, row.count]));
+    const counts = Object.fromEntries(targets.map((a) => [a.id,
+      [a.id, ...(childMap[a.id] || [])].reduce((sum, id) => sum + (ownCounts.get(id) || 0), 0),
+    ]));
 
     return albums.map((a) => {
       // The chosen cover first, then the album's automatic cover, then the newest photo this user may see.

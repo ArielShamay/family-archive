@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { MapContainer, TileLayer, Marker, AttributionControl, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, Marker, AttributionControl, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { ISRAEL_VIEW, OSM_ATTRIBUTION, TILE_URL } from "@/lib/mapConfig";
+import { ISRAEL_VIEW } from "@/lib/mapConfig";
+import MapTiles from "@/components/map/MapTiles";
 
 const pinIcon = L.divIcon({
   className: "fa-pin-wrap",
@@ -88,8 +89,8 @@ export default function MiniMap({ lat, lng, onPick, className = "h-44" }) {
   const center = lat != null && lng != null ? [lat, lng] : [ISRAEL_VIEW.lat, ISRAEL_VIEW.lng];
   return (
     <div className={`overflow-hidden rounded-md border ${className}`}>
-      <MapContainer center={center} zoom={lat != null ? 12 : ISRAEL_VIEW.zoom} zoomControl={false} attributionControl={false} className="h-full w-full">
-        <TileLayer url={TILE_URL} attribution={OSM_ATTRIBUTION} maxZoom={19} />
+      <MapContainer center={center} zoom={lat != null ? 12 : ISRAEL_VIEW.zoom} minZoom={2} maxZoom={17} zoomAnimation={false} fadeAnimation={false} markerZoomAnimation={false} zoomControl={false} attributionControl={false} className="relative isolate z-0 h-full w-full">
+        <MapTiles />
         <AttributionControl position="bottomright" prefix={false} />
         {lat != null && lng != null && (
           <Marker

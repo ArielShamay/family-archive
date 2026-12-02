@@ -3,6 +3,7 @@ import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Globe2, MapPin, Map as MapIcon } from "lucide-react";
 import { getMapAlbums, getSignedUrls } from "@/lib/server-fns";
+import { countMapLocations } from "@/lib/map-fns";
 import { buildPins, overlapsRange, yearOf } from "@/lib/mapPins";
 import { ISRAEL_VIEW, OSM_COPYRIGHT_URL, WORLD_VIEW } from "@/lib/mapConfig";
 import MapSearchBox from "@/components/map/MapSearchBox";
@@ -20,20 +21,23 @@ export const Route = createFileRoute("/_authed/map")({
   head: () => ({ meta: [{ title: "מפה · הארכיון המשפחתי" }] }),
 });
 
+const EMPTY_ALBUMS = [];
 const quickBtn =
-  "glass flex h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-medium hover:brightness-[1.03]";
+  "flex h-11 items-center gap-1.5 rounded-full border bg-card px-4 text-[15px] font-medium shadow-float hover:bg-accent";
 
 function MapPage() {
   const { album: focusId } = Route.useSearch();
-  const { data: albums = [], isPending } = useQuery({
+  const { data: albums = EMPTY_ALBUMS, isPending } = useQuery({
     queryKey: ["map", "albums"],
     queryFn: () => getMapAlbums(),
     staleTime: 60 * 1000,
+    throwOnError: true,
   });
 
   const [selectedId, setSelectedId] = useState(null);
   const [range, setRange] = useState(null);
   const [view, setView] = useState(null);
+  const [searchedPlace, setSearchedPlace] = useState(null);
   const [covers, setCovers] = useState({});
 
   // Every pin cover is signed in one batch.
@@ -61,8 +65,13 @@ function MapPage() {
     return { min: Math.min(...found), max: Math.max(...found, now) };
   }, [albums, pins.length]);
 
-  const activeRange = years ? range || [years.min, years.max] : null;
-  const visiblePins = activeRange ? pins.filter((p) => overlapsRange(p, activeRange[0], activeRange[1])) : pins;
+  const activeRange = useMemo(() => years ? range || [years.min, years.max] : null, [years, range]);
+  const visiblePins = useMemo(() => activeRange ? pins.filter((p) => overlapsRange(p, activeRange[0], activeRange[1])) : pins,
+    [pins, activeRange]);
+  const { data: locationCount, isPending: countPending, isError: countError } = useQuery({
+    queryKey: ["map", "location-count", activeRange?.[0] ?? null, activeRange?.[1] ?? null],
+    queryFn: () => countMapLocations({ data: { range: activeRange } }), staleTime: 60 * 1000,
+  });
 
   const selected = albums.find((a) => a.id === selectedId) || null;
   const selectedPin = pins.find((p) => p.id === selectedId) || null;
@@ -71,10 +80,23 @@ function MapPage() {
   const goTo = (target) => setView({ ...target, ts: Date.now() });
 
   const focusAlbum = (id) => {
-    const pin = pins.find((p) => p.id === id);
-    if (pin) goTo({ lat: pin.lat, lng: pin.lng, zoom: 13 });
+    const album = albums.find((a) => a.id === id);
+    let pin = pins.find((p) => p.id === id);
+    let parent = album;
+    for (let i = 0; !pin && parent?.parent_album_id && i < 20; i += 1) {
+      pin = pins.find((p) => p.id === parent.parent_album_id);
+      parent = albums.find((a) => a.id === parent.parent_album_id);
+    }
+    setSearchedPlace(null);
+    if (pin) { setRange(null); goTo({ lat: pin.lat, lng: pin.lng, zoom: 13 }); }
     setSelectedId(id);
   };
+  const focusPlace = (place) => {
+    setSelectedId(null);
+    setSearchedPlace(place);
+    goTo({ lat: place.lat, lng: place.lng, zoom: 12 });
+  };
+  const overview = (target) => { setSelectedId(null); setSearchedPlace(null); goTo(target); };
 
   // Arriving from an album screen: centre on it and open its card.
   useEffect(() => {
@@ -90,34 +112,34 @@ function MapPage() {
       <div className="mb-3 flex items-end justify-between gap-3">
         <h1 className="font-display text-[30px] font-semibold lg:text-[40px]">מפה</h1>
         <span className="text-sm text-muted-foreground">
-          {visiblePins.length === 1 ? "מקום אחד" : `${visiblePins.length} מקומות`}
+          {isPending || countPending ? "טוען מיקומי אלבומים..." : countError ? "ספירת המיקומים אינה זמינה כרגע" : `מיקומי אלבומים: ${locationCount}`}
         </span>
       </div>
 
-      <div className="relative h-[58vh] min-h-[360px] overflow-hidden rounded-3xl border border-border/60 bg-secondary shadow-polaroid lg:h-[calc(100vh-260px)]">
+      <div className="relative isolate h-[58vh] min-h-[360px] overflow-hidden rounded-3xl border border-border/60 bg-secondary shadow-polaroid lg:h-[calc(100vh-260px)]">
         <ClientOnly fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
           <Suspense fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
-            <AlbumMap pins={visiblePins} selectedId={selectedId} view={view} onSelect={setSelectedId} />
+            <AlbumMap pins={visiblePins} selectedId={selectedId} view={view} onSelect={focusAlbum} searchedPlace={searchedPlace} />
           </Suspense>
         </ClientOnly>
 
-        <div className="absolute inset-x-3 top-3 z-20 lg:inset-x-auto lg:left-3 lg:w-80">
-          <MapSearchBox albums={albums} onPickAlbum={focusAlbum} onPickPlace={(p) => goTo({ lat: p.lat, lng: p.lng, zoom: 12 })} />
+        <div className="absolute inset-x-3 top-3 z-30 lg:inset-x-auto lg:left-3 lg:w-80">
+          <MapSearchBox onPickAlbum={focusAlbum} onPickPlace={focusPlace} />
         </div>
 
         <div className="absolute right-3 top-[70px] z-20 flex gap-2 lg:top-3">
-          <button type="button" className={quickBtn} onClick={() => goTo(ISRAEL_VIEW)}>
+          <button type="button" className={quickBtn} onClick={() => overview(ISRAEL_VIEW)}>
             <MapPin className="h-4 w-4 text-primary" />
             ישראל
           </button>
-          <button type="button" className={quickBtn} onClick={() => goTo(WORLD_VIEW)}>
+          <button type="button" className={quickBtn} onClick={() => overview(WORLD_VIEW)}>
             <Globe2 className="h-4 w-4 text-primary" />
             כל העולם
           </button>
         </div>
 
         {isPending && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-secondary/60">
+          <div className="pointer-events-none absolute inset-x-3 bottom-4 z-10 flex justify-center">
             <div className="flex items-center gap-2 rounded-md border bg-card px-4 py-3 text-sm shadow-float">
               <Skeleton className="h-4 w-4 rounded-full" />
               טוען את האלבומים...
@@ -143,7 +165,7 @@ function MapPage() {
               <MapIcon className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-display text-[17px] font-semibold leading-tight">עוד אין מקומות על המפה</p>
+              <p className="font-display text-[17px] font-semibold leading-tight">עוד אין אלבומים עם מיקום</p>
               <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
                 מקום נקבע מתוך אלבום: פותחים אלבום, מוסיפים לו מקום, והוא מופיע כאן כסיכה.
               </p>
@@ -161,7 +183,7 @@ function MapPage() {
           <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer" className="hover:underline">
             © OpenStreetMap contributors
           </a>
-          <span>מפה חופשית, בלי מפתח API</span>
+          <a href="https://carto.com/attribution/" target="_blank" rel="noreferrer" className="hover:underline">© CARTO</a>
         </div>
       </div>
     </div>

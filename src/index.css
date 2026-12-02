@@ -368,6 +368,8 @@
   box-shadow: 0 0 0 6px rgba(255, 182, 46, 0.18), 0 8px 20px rgba(42, 31, 23, 0.25);
 }
 .fa-cluster.is-selected { box-shadow: 0 0 0 4px hsl(var(--coral)), 0 8px 20px rgba(42, 31, 23, 0.3); }
+/* Album pins stay still while the user zooms. Native dragging needs no React updates. */
+.album-map .fa-pin, .album-map .fa-pin::after { animation: none; }
 @keyframes pin-drop {
   from { transform: translateY(-18px) scale(0.7); opacity: 0; }
   to { transform: translateY(0) scale(1); opacity: 1; }

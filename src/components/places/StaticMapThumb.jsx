@@ -1,7 +1,8 @@
-import { MapContainer, TileLayer, Marker } from "react-leaflet";
+import { MapContainer, Marker, AttributionControl } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { OSM_COPYRIGHT_URL, TILE_URL } from "@/lib/mapConfig";
+import { OSM_COPYRIGHT_URL } from "@/lib/mapConfig";
+import MapTiles from "@/components/map/MapTiles";
 
 const dot = L.divIcon({
   className: "fa-pin-wrap",
@@ -26,9 +27,14 @@ export default function StaticMapThumb({ lat, lng }) {
           touchZoom={false}
           boxZoom={false}
           keyboard={false}
-          className="h-full w-full"
+          minZoom={2}
+          maxZoom={17}
+          zoomAnimation={false}
+          fadeAnimation={false}
+          className="relative isolate z-0 h-full w-full"
         >
-          <TileLayer url={TILE_URL} maxZoom={19} />
+          <MapTiles />
+          <AttributionControl position="bottomright" prefix={false} />
           <Marker position={[lat, lng]} icon={dot} />
         </MapContainer>
       </div>
