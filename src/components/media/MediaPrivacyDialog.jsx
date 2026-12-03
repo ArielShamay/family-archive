@@ -68,7 +68,7 @@ export default function MediaPrivacyDialog({ open, onOpenChange, items, onSave, 
         )}
         <VisibilitySummary visibility={effective.v} emails={normEmails(effective.emails)} prefix="יראו בפועל:" />
         <Button onClick={save} disabled={busy} className="h-12 rounded-md text-[17px]">
-          {busy ? "שומר..." : "שמירה"}
+          {busy ? "שומר…" : "שמירה"}
         </Button>
       </DialogContent>
     </Dialog>

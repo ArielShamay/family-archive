@@ -60,7 +60,7 @@ export default function CircleFormDialog({ open, onOpenChange, circle, onSave })
             <MemberPicker selected={members} onChange={setMembers} showCircles={false} />
           </div>
           <Button type="submit" disabled={busy || !name.trim()} className="h-12 w-full rounded-md text-[17px]">
-            {busy ? "שומר..." : "שמירת המעגל"}
+            {busy ? "שומר…" : "שמירת המעגל"}
           </Button>
         </form>
       </DialogContent>

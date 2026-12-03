@@ -122,7 +122,7 @@ export default function ViewerInfoPanel({ item, album, canEditItem, tags = [], c
           <>
             <Textarea value={caption} onChange={(e) => setCaption(e.target.value)} rows={2} placeholder="מה קורה בתמונה?" className="text-[17px]" />
             {caption !== (item.caption || "") && (
-              <Button onClick={save} disabled={saving} className="h-12 w-full rounded-md">{saving ? "שומר..." : "שמירת הכיתוב"}</Button>
+              <Button onClick={save} disabled={saving} className="h-12 w-full rounded-md">{saving ? "שומר…" : "שמירת הכיתוב"}</Button>
             )}
           </>
         ) : (

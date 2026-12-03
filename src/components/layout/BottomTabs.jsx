@@ -20,6 +20,7 @@ export default function BottomTabs() {
               key={item.to}
               to={item.to}
               activeOptions={{ exact: item.exact }}
+              aria-current={on ? "page" : undefined}
               onClick={() => haptic(8)}
               aria-label={item.label}
               className="relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[11px] font-medium"

@@ -33,6 +33,7 @@ export default function NavRail({ user }) {
               key={item.to}
               to={item.to}
               activeOptions={{ exact: item.exact }}
+              aria-current={on ? "page" : undefined}
               onClick={() => haptic(8)}
               className="relative flex h-12 items-center gap-3 rounded-2xl px-3 text-[17px] font-medium text-muted-foreground transition-colors hover:text-ink"
             >

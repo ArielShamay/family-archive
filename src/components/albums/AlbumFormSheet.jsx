@@ -128,7 +128,7 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent }) {
             <VisibilityPicker value={f.visibility} emails={f.allowed_emails} circleIds={f.allowed_circle_ids} onChange={set} />
           </div>
           <Button type="submit" disabled={busy || !f.name.trim()} className="w-full h-12 text-[17px] rounded-md">
-            {busy ? "שומר..." : album ? "שמירה" : "יצירת אלבום"}
+            {busy ? "שומר…" : album ? "שמירה" : "יצירת אלבום"}
           </Button>
         </form>
       </SheetContent>

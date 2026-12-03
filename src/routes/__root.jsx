@@ -1,4 +1,5 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { MotionConfig } from "framer-motion";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 import { Toaster } from "@/components/ui/sonner";
@@ -43,8 +44,11 @@ function RootComponent() {
   return (
     <AuthProvider>
       <ThemeProvider>
-        <Outlet />
-        <Toaster position="bottom-center" dir="rtl" offset={88} />
+        {/* Follows the device's reduce-motion setting for every framer-motion animation. */}
+        <MotionConfig reducedMotion="user">
+          <Outlet />
+          <Toaster position="bottom-center" dir="rtl" offset={88} />
+        </MotionConfig>
       </ThemeProvider>
     </AuthProvider>
   );

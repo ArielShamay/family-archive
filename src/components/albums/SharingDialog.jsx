@@ -59,7 +59,7 @@ export default function SharingDialog({ open, onOpenChange, album, onSaved }) {
           onChange={setV}
         />
         <Button onClick={save} disabled={busy} className="h-12 rounded-md text-[17px]">
-          {busy ? "מעדכן את כל התמונות..." : "שמירה"}
+          {busy ? "מעדכן את כל התמונות…" : "שמירה"}
         </Button>
       </DialogContent>
     </Dialog>

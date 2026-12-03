@@ -65,7 +65,7 @@ export default function LocationSuggestion({ album, canManage }) {
       <button
         type="button"
         onClick={() => setHidden(true)}
-        className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-secondary"
+        className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-secondary"
         aria-label="סגירה"
       >
         <X className="h-4 w-4" />

@@ -16,7 +16,7 @@ export default function MapAreaSheet({ albums, onPick, onClose }) {
           type="button"
           onClick={onClose}
           aria-label="סגירת רשימת האזור"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-secondary"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-secondary"
         >
           <X className="h-4 w-4" />
         </button>

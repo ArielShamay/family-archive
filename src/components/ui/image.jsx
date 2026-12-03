@@ -57,6 +57,9 @@ const Image = React.forwardRef(
     }
 
     const imageProps = {
+      // Decoded off the main thread and loaded as it nears the viewport; a caller can override both.
+      loading: "lazy",
+      decoding: "async",
       ...props,
       className: preview && preview.sourceClassName === props.className ? preview.className : props.className,
       onError: handleError,

@@ -39,7 +39,7 @@ export default function InviteForm({ onInvited }) {
         <RoleSelect value={role} onChange={setRole} />
       </div>
       <Button type="submit" disabled={busy || !email} className="h-12 w-full rounded-md text-[17px]">
-        <Send className="h-5 w-5" />{busy ? "שולח..." : "שליחת הזמנה"}
+        <Send className="h-5 w-5" />{busy ? "שולח…" : "שליחת הזמנה"}
       </Button>
     </form>
   );

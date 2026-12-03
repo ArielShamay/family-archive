@@ -190,7 +190,7 @@ function DuplicatesPage() {
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
             {phase === "loading"
               ? `נסרקו ${progress.loaded.toLocaleString("en-US")} מתוך ${progress.total.toLocaleString("en-US")}`
-              : "משווה בין התמונות..."}
+              : "משווה בין התמונות…"}
           </p>
           <Progress value={pct} className="h-2" />
         </div>
