@@ -106,7 +106,7 @@ export default function CirclesSection() {
           </p>
           <div className="flex flex-wrap gap-2">
             <Button className="h-11 rounded-md" onClick={applyPending} disabled={busy}>
-              {busy ? "מעדכן..." : "כן, לעדכן"}
+              {busy ? "מעדכן…" : "כן, לעדכן"}
             </Button>
             <Button variant="ghost" className="h-11 rounded-md" onClick={() => setPending(null)}>
               לא עכשיו

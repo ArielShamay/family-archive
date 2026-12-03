@@ -222,7 +222,7 @@ function DuplicatesPage() {
             <p className="font-medium">{groups.length} קבוצות נמצאו · {exactCount} כפילויות מדויקות</p>
             {exactCount > 0 && (
               <Button className="h-11 rounded-md" onClick={cleanExact} disabled={cleaning}>
-                {cleaning ? "מנקה..." : "נקה את כל הכפילויות המדויקות"}
+                {cleaning ? "מנקה…" : "נקה את כל הכפילויות המדויקות"}
               </Button>
             )}
           </div>

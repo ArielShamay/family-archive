@@ -38,7 +38,7 @@ export default function DuplicateGroup({ group, items, keepId, canTrash, busy, o
         {canTrash ? (
           <Button className="h-11 rounded-md" onClick={onTrash} disabled={busy}>
             <Trash2 className="h-4 w-4" />
-            {busy ? "מעביר לסל..." : "השאר את המסומנת והעבר את השאר לסל"}
+            {busy ? "מעביר לסל…" : "השאר את המסומנת והעבר את השאר לסל"}
           </Button>
         ) : (
           <Button className="h-11 rounded-md" onClick={onRequest} disabled={busy}>

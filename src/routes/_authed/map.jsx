@@ -137,7 +137,7 @@ function MapPage() {
       <div className="mb-3 flex items-end justify-between gap-3">
         <h1 className="font-display text-[30px] font-semibold lg:text-[40px]">מפה</h1>
         <span className="text-sm text-muted-foreground">
-          {isPending || countPending ? "טוען מיקומי אלבומים..." : countError ? "ספירת המיקומים אינה זמינה כרגע" : `מיקומי אלבומים: ${locationCount}`}
+          {isPending || countPending ? "טוען מיקומי אלבומים…" : countError ? "ספירת המיקומים אינה זמינה כרגע" : `מיקומי אלבומים: ${locationCount}`}
         </span>
       </div>
 

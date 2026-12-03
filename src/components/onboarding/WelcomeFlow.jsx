@@ -131,7 +131,7 @@ export default function WelcomeFlow({ user, onDone }) {
                 />
               </div>
               <Button onClick={saveProfile} disabled={busy} className="h-12 w-full rounded-full text-[17px]">
-                {busy ? "שומר..." : "המשך"}
+                {busy ? "שומר…" : "המשך"}
               </Button>
             </div>
           ) : step === 1 ? (

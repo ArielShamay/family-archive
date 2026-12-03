@@ -55,7 +55,7 @@ export default function LocationSuggestion({ album, canManage }) {
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button className="h-11 rounded-md" onClick={accept} disabled={busy}>
-            {busy ? "משייך..." : "כן, לשייך למקום"}
+            {busy ? "משייך…" : "כן, לשייך למקום"}
           </Button>
           <Button variant="ghost" className="h-11 rounded-md" onClick={() => setHidden(true)}>
             לא עכשיו
