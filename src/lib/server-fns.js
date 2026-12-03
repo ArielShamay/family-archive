@@ -703,3 +703,31 @@ export const unreadNotifications = createServerFn({ method: "GET" })
     const count = await context.getBase44().entities.Notification.count({ user_email: email, read: false });
     return { count };
   });
+
+// ---------- Account deletion ----------
+
+// Deletes everything the caller owns, then the account itself. The service role is needed
+// because a person cannot remove their own User record through their own permissions.
+export const deleteMyAccount = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const me = context.user;
+    const email = (me.email || "").toLowerCase();
+
+    // Their own photos and stories go first, then the albums that held them.
+    await sr.entities.Story.deleteMany({ created_by_id: me.id });
+    await sr.entities.MediaItem.deleteMany({ created_by_id: me.id });
+    await sr.entities.FaceTag.deleteMany({ created_by_id: me.id });
+    await sr.entities.Album.deleteMany({ created_by_id: me.id });
+    await sr.entities.Circle.deleteMany({ created_by_id: me.id });
+    await sr.entities.DuplicateDismissal.deleteMany({ created_by_id: me.id });
+    await sr.entities.Notification.deleteMany({ user_email: email });
+
+    // The person stays in the family tree; only the link to the deleted account goes.
+    const people = await listAll(sr.entities.Person, { linked_user_email: email });
+    for (const person of people) await sr.entities.Person.update(person.id, { linked_user_email: null });
+
+    await sr.entities.User.delete(me.id);
+    return { ok: true };
+  });

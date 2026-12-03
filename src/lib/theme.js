@@ -4,7 +4,11 @@
  */
 export const THEME_KEY = "fa-theme";
 
+/** No stored choice follows the device, like an iOS app before anyone picks a look. */
+export const DEFAULT_THEME = "system";
+
 export const THEME_OPTIONS = [
+  { key: "system", label: "לפי המכשיר", hint: "כמו בהגדרות" },
   { key: "light", label: "בהיר", hint: "קיץ ביום" },
   { key: "dark", label: "כהה", hint: "ליל קיץ" },
   { key: "auto", label: "לפי השעה", hint: "לילה אחרי השקיעה" },
@@ -34,8 +38,15 @@ export function isNightInIsrael(now = new Date()) {
   return hours < noon - half || hours > noon + half;
 }
 
+/** The device's own appearance setting, for the "system" choice. */
+export function prefersDark() {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
 export function resolveTheme(preference) {
   if (preference === "dark") return "dark";
+  if (preference === "system") return prefersDark() ? "dark" : "light";
   if (preference === "auto") return isNightInIsrael() ? "dark" : "light";
   return "light";
 }
@@ -49,8 +60,9 @@ export function applyTheme(resolved) {
 
 /** Runs before first paint, so a night-time visit never flashes the light theme. */
 export const THEME_BOOT_SCRIPT = `(function(){try{
-var p=localStorage.getItem("fa-theme")||"light",d=p==="dark";
-if(p==="auto"){var n=new Date(),u=n.getUTCHours()+n.getUTCMinutes()/60,y=n.getUTCFullYear(),
+var p=localStorage.getItem("fa-theme")||"system",d=p==="dark";
+if(p==="system"){d=!!(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)}
+else if(p==="auto"){var n=new Date(),u=n.getUTCHours()+n.getUTCMinutes()/60,y=n.getUTCFullYear(),
 s=Date.UTC(y,0,0),day=Math.floor((Date.UTC(y,n.getUTCMonth(),n.getUTCDate())-s)/86400000),
 R=Math.PI/180,dec=-23.44*Math.cos(R*(360/365)*(day+10)),
 ch=(Math.cos(90.833*R)-Math.sin(31.4*R)*Math.sin(dec*R))/(Math.cos(31.4*R)*Math.cos(dec*R)),

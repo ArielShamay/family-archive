@@ -182,6 +182,38 @@
     overflow-x: hidden;
   }
 
+  /* Native-app feel: the page never rubber-bands away from the top (our own pull-to-refresh
+     handles that), and an inner scroller never chains its bounce to the page behind it. */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+  .overflow-y-auto,
+  .overflow-auto,
+  .overflow-y-scroll,
+  .overflow-scroll,
+  [data-scroll] {
+    overscroll-behavior: contain;
+  }
+
+  /* Controls never select their label or show a text caret; everything else stays selectable. */
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="radio"],
+  nav a,
+  header a {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   h1, h2, h3 {
     @apply font-display;
     letter-spacing: -0.01em;

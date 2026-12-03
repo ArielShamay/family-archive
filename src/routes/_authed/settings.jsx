@@ -10,6 +10,7 @@ import MyPersonCard from "@/components/settings/MyPersonCard";
 import AiCapCard from "@/components/settings/AiCapCard";
 import CirclesSection from "@/components/sharing/CirclesSection";
 import ThemeCard from "@/components/settings/ThemeCard";
+import DeleteAccountRow from "@/components/settings/DeleteAccountRow";
 
 export const Route = createFileRoute("/_authed/settings")({
   component: SettingsPage,
@@ -66,6 +67,7 @@ function SettingsPage() {
           <LogOut className="h-5 w-5" />
           <span className="flex-1 font-medium">התנתקות</span>
         </button>
+        <DeleteAccountRow />
       </nav>
       {user?.role === "admin" && <WeeklyQuestionCard />}
       <AiCapCard />
