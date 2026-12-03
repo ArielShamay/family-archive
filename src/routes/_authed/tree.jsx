@@ -9,7 +9,6 @@ import TreeCanvas from "@/components/people/TreeCanvas";
 import PersonFormDialog from "@/components/people/PersonFormDialog";
 import EmptyState from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/_authed/tree")({
   component: TreePage,
@@ -72,7 +71,7 @@ function TreePage() {
 
       <div className="mt-4">
         {isPending ? (
-          <Skeleton className="h-[70vh] w-full rounded-lg" />
+          <div className="material h-[70vh] w-full rounded-2xl" aria-hidden />
         ) : !data?.persons?.length ? (
           <EmptyState
             icon={GitBranch}

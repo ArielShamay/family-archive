@@ -11,7 +11,7 @@ export default function EmptyState({ icon: Icon, title, text, actionLabel, actio
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
       </div>
       {Icon && (
-        <span className="mx-auto -mt-14 mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-secondary text-primary ring-4 ring-card">
+        <span className="relative z-10 mx-auto -mt-14 mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-secondary text-primary ring-4 ring-card">
           <Icon className="h-8 w-8" />
         </span>
       )}
