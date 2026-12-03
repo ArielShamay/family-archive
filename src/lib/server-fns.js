@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth-middleware";
 import { albumMetaFor, applyMediaVisibility, listAll, recomputeTree, refreshStats } from "@/lib/archive.server";
 import { normEmails } from "@/lib/visibility";
 import { displayName, emailsById, hasUnread, notify } from "@/lib/notify.server";
-import { PHOTON_REVERSE_URL, PHOTON_SEARCH_URL } from "@/lib/mapConfig";
+import { ISRAEL_BIAS, PHOTON_REVERSE_URL, PHOTON_SEARCH_URL } from "@/lib/mapConfig";
 
 const forbidden = () => Object.assign(new Error("Forbidden"), { status: 403 });
 const isAdmin = (u) => u.role === "admin";
@@ -209,9 +209,46 @@ async function photon(url) {
   return res.json();
 }
 
-async function geocodeSearch(q) {
-  const json = await photon(`${PHOTON_SEARCH_URL}?q=${encodeURIComponent(q)}&limit=6&lat=31.5&lon=35`);
-  return (json.features || []).map(placeOf).filter(Boolean);
+// Cities and villages come first, streets last: a family map is about places, not house numbers.
+const PLACE_RANK = {
+  country: 0, state: 1, city: 2, town: 3, village: 4, municipality: 5, county: 6,
+  borough: 7, suburb: 8, quarter: 9, neighbourhood: 9, locality: 10, district: 11,
+  street: 20, house: 30,
+};
+
+const distanceKm = (a, b) => {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+
+// `placesOnly` asks Photon for place objects (city, town, village, suburb…) instead of roads
+// and house numbers, which is what the map search needs.
+async function geocodeSearch(q, bias, placesOnly) {
+  const params = new URLSearchParams({
+    q,
+    limit: "12",
+    lat: String(bias.lat),
+    lon: String(bias.lng),
+  });
+  if (placesOnly) params.set("osm_tag", "place");
+  const json = await photon(`${PHOTON_SEARCH_URL}?${params}`);
+  const seen = new Set();
+  return (json.features || [])
+    .map((feature) => placeOf(feature, bias))
+    .filter(Boolean)
+    .sort((a, b) => a.rank - b.rank || a.distance - b.distance)
+    // One entry per name: no "חיפה" four times, no "Paris" twice.
+    .filter((place) => {
+      const key = place.name.trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 5)
+    .map(({ rank, distance, ...place }) => place);
 }
 
 async function geocodeReverse(lat, lng) {
@@ -219,7 +256,7 @@ async function geocodeReverse(lat, lng) {
   return (json.features || []).map(placeOf).filter(Boolean)[0] || null;
 }
 
-function placeOf(feature) {
+function placeOf(feature, bias) {
   const p = feature?.properties || {};
   const [lng, lat] = feature?.geometry?.coordinates || [];
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
@@ -227,18 +264,28 @@ function placeOf(feature) {
   if (!name) return null;
   const extra = [p.city || p.county, p.state, p.country]
     .filter((value, i, all) => value && value !== name && all.indexOf(value) === i);
-  return { id: `${p.osm_type || ""}${p.osm_id || `${lat},${lng}`}`, name,
+  const place = { id: `${p.osm_type || ""}${p.osm_id || `${lat},${lng}`}`, name,
     detail: extra.join(" · "), label: [name, ...extra.slice(0, 1)].join(", "), lat, lng };
+  // Ranking only matters for search, never for a reverse lookup.
+  if (!bias) return place;
+  return { ...place, rank: PLACE_RANK[p.type] ?? 15, distance: distanceKm(bias, { lat, lng }) };
 }
 
 export const searchPlaces = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .inputValidator(z.object({ q: z.string().trim().min(2).max(80), includeAlbums: z.boolean().optional() }))
+  .inputValidator(z.object({
+    q: z.string().trim().min(2).max(80),
+    includeAlbums: z.boolean().optional(),
+    placesOnly: z.boolean().optional(),
+    center: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
+  }))
   .handler(async ({ data, context }) => {
-    const key = `q:${data.q.toLowerCase()}`;
+    // Results lean towards the area the map is showing, and are cached per area.
+    const bias = data.center || { lat: ISRAEL_BIAS.lat, lng: ISRAEL_BIAS.lon };
+    const key = `q:${data.q.toLowerCase()}|${bias.lat.toFixed(1)},${bias.lng.toFixed(1)}|${data.placesOnly ? 1 : 0}`;
     const pattern = data.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const [found, albumPage] = await Promise.all([
-      placeCache.has(key) ? placeCache.get(key) : geocodeSearch(data.q)
+      placeCache.has(key) ? placeCache.get(key) : geocodeSearch(data.q, bias, data.placesOnly)
         .then((results) => ({ results, unavailable: false }))
         .catch(() => ({ results: [], unavailable: true })),
       data.includeAlbums ? context.getBase44().entities.Album.filter({ $or: [
@@ -260,79 +307,47 @@ export const reversePlace = createServerFn({ method: "POST" })
     return out;
   });
 
-// Light album list for the map: readable albums only, each with a cover this user is allowed to see.
+// The map's album list: one query for the albums this person may see, one batch for their
+// covers. Only what a pin needs travels to the browser.
 export const getMapAlbums = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
     const base = context.getBase44();
-    const albums = (await base.entities.Album.list({ sort: "name", limit: 500 })).items;
-    const photos = (await base.entities.MediaItem.filter({ deleted_at: null }, { sort: "-taken_at", limit: 400 })).items;
+    // Access rules decide which albums come back; an album that inherits its place gets no pin.
+    const albums = (await base.entities.Album.filter(
+      {
+        location_inherited: { $ne: true },
+        lat: { $gte: -90, $lte: 90 },
+        lng: { $gte: -180, $lte: 180 },
+      },
+      { sort: "name", limit: 500 },
+    )).items;
 
-    const visible = new Map();
-    const newest = new Map();
-    const note = (m) => {
-      if (!m?.id) return;
-      visible.set(m.id, m);
-      if (m.album_id && !newest.has(m.album_id)) newest.set(m.album_id, m);
-    };
-    photos.forEach(note);
-
-    // Albums whose photos weren't in that first page: check their stored cover is readable.
-    const wanted = albums
-      .flatMap((a) => [a.cover_media_id, a.auto_cover_media_id])
-      .filter((id) => id && !visible.has(id));
-    if (wanted.length) {
+    // One batch query for the stored covers; a cover this viewer may not read stays empty.
+    const wanted = [...new Set(albums.flatMap((a) => [a.cover_media_id, a.auto_cover_media_id]).filter(Boolean))].slice(0, 200);
+    const media = wanted.length
+      ? (await base.entities.MediaItem.filter({ id: { $in: wanted } }, { limit: 200 })).items
+      : [];
+    const uriOf = new Map(media.map((m) => [m.id, m.file_uri_thumb || m.file_uri_display || m.file_uri_original]));
+    const core = base.asServiceRole.integrations.Core;
+    const signed = new Map();
+    await Promise.all([...uriOf].map(async ([id, uri]) => {
+      if (!uri) return;
       try {
-        const page = await base.entities.MediaItem.filter({ id: { $in: [...new Set(wanted)].slice(0, 300) } }, { limit: 300 });
-        page.items.forEach(note);
+        signed.set(id, (await core.CreateFileSignedUrl({ file_uri: uri, expires_in: 3600 })).signed_url);
       } catch {
-        /* a stale cover id must never break the whole map */
+        /* a missing cover never breaks the map */
       }
-    }
-
-    // Counts are computed for this viewer only: a hidden photo never reaches a pin badge.
-    const byId = new Map(albums.map((a) => [a.id, a]));
-    const located = new Set(albums.filter((a) => !a.location_inherited && a.lat != null).map((a) => a.id));
-    const childMap = {};
-    for (const a of albums) if (a.parent_album_id) (childMap[a.parent_album_id] ||= []).push(a.id);
-    const contributes = (album) => {
-      let cur = album;
-      for (let guard = 0; cur && guard < 20; guard += 1) {
-        if (located.has(cur.id)) return true;
-        cur = cur.parent_album_id ? byId.get(cur.parent_album_id) : null;
-      }
-      return false;
-    };
-    const targets = albums.filter(contributes);
-    const grouped = targets.length ? await base.entities.MediaItem.aggregate({
-      query: { deleted_at: null, album_id: { $in: targets.map((a) => a.id) } },
-      groupBy: "album_id",
-    }) : { rows: [] };
-    const ownCounts = new Map(grouped.rows.map((row) => [row.album_id, row.count]));
-    const counts = Object.fromEntries(targets.map((a) => [a.id,
-      [a.id, ...(childMap[a.id] || [])].reduce((sum, id) => sum + (ownCounts.get(id) || 0), 0),
-    ]));
+    }));
 
     return albums.map((a) => {
-      // The chosen cover first, then the album's automatic cover, then the newest photo this user may see.
-      const found =
-        (a.cover_media_id && visible.get(a.cover_media_id)) ||
-        (a.auto_cover_media_id && visible.get(a.auto_cover_media_id)) ||
-        newest.get(a.id) ||
-        null;
+      const coverId = [a.cover_media_id, a.auto_cover_media_id].find((id) => id && signed.has(id));
       return {
         id: a.id,
         name: a.name,
-        parent_album_id: a.parent_album_id || null,
-        lat: a.lat ?? null,
-        lng: a.lng ?? null,
-        place_name: a.place_name || null,
-        location_inherited: !!a.location_inherited,
-        date_start: a.date_start || null,
-        date_end: a.date_end || null,
-        photo_count: counts[a.id] || 0,
-        cover_photo_id: found?.id || null,
-        cover_thumbhash: found?.thumbhash || null,
+        lat: a.lat,
+        lng: a.lng,
+        coverThumbUrl: coverId ? signed.get(coverId) : null,
       };
     });
   });

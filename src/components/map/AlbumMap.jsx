@@ -1,135 +1,255 @@
-import { useMemo, useState } from "react";
-import { MapContainer, Marker, ZoomControl, AttributionControl, useMap, useMapEvents } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { useEffect, useRef } from "react";
+import maplibregl from "@/lib/maplibre";
+import { mapStyle } from "@/lib/mapStyle";
 import { ISRAEL_VIEW } from "@/lib/mapConfig";
-import MapTiles from "@/components/map/MapTiles";
-import MapViewport from "@/components/map/MapViewport";
-import SearchedPlaceMarker from "@/components/map/SearchedPlaceMarker";
 
-const esc = (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+const EMPTY = { type: "FeatureCollection", features: [] };
+const ALBUM_FONT = ["Noto Sans Bold"];
+const PLACE_FONT = ["Noto Sans Bold"];
+const PIN = "#D9663F";
+const CLUSTER = "#E9A85C";
+const TINT = "#0A84FF";
 
-const pinIcon = (url, count, selected, name) =>
-  L.divIcon({
-    className: "fa-pin-wrap",
-    html: `${name ? `<span class="fa-pin-name">${esc(name)}</span>` : ""}<div class="fa-pin${selected ? " is-selected" : ""}">${
-      url
-        ? `<img src="${esc(url)}" alt="" />`
-        : `<span class="fa-pin-empty"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5" fill="currentColor" stroke="none"/><path d="M21 16l-5-5-6 6"/></svg></span>`
-    }${count > 0 ? `<b>${count > 999 ? "999+" : count}</b>` : ""}</div>`,
-    iconSize: [44, 44],
-    iconAnchor: [22, 22],
-  });
+const albumFeatures = (albums) => ({
+  type: "FeatureCollection",
+  features: (albums || [])
+    .filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lng))
+    .map((a) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [a.lng, a.lat] },
+      properties: { id: a.id, name: a.name || "" },
+    })),
+});
 
-// A cluster is an area: it shows the covers of the albums there and how many albums sit in it.
-const clusterIcon = (group, selected) => {
-  const covers = group.pins.map((pin) => pin.cover_url).filter(Boolean).slice(0, 3);
-  const label = group.count > 999 ? "999+" : group.count;
-  const html = covers.length
-    ? `<div class="fa-cluster fa-cluster-media${selected ? " is-selected" : ""}">${covers
-        .map((url) => `<img src="${esc(url)}" alt="" />`)
-        .join("")}<b>${label}</b></div>`
-    : `<div class="fa-cluster${selected ? " is-selected" : ""}">${label}</div>`;
-  const width = covers.length ? 46 + covers.length * 21 + (label.length - 1) * 7 : 46;
-  return L.divIcon({
-    className: "fa-pin-wrap",
-    html,
-    iconSize: [width, covers.length ? 42 : 46],
-    iconAnchor: [width / 2, covers.length ? 21 : 23],
-  });
-};
+const onePoint = (lat, lng, properties = {}) =>
+  Number.isFinite(lat) && Number.isFinite(lng)
+    ? {
+        type: "FeatureCollection",
+        features: [{ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties }],
+      }
+    : EMPTY;
 
-// Groups pins that land in the same 78px cell at the current zoom.
-function clusterPins(pins, map, zoom) {
-  const size = 78;
-  const buckets = new Map();
-  for (const pin of pins) {
-    const point = map.project([pin.lat, pin.lng], zoom);
-    const key = `${Math.floor(point.x / size)}:${Math.floor(point.y / size)}`;
-    const bucket = buckets.get(key);
-    if (bucket) bucket.push(pin);
-    else buckets.set(key, [pin]);
-  }
-  const groups = [];
-  for (const [key, list] of buckets) {
-    if (list.length === 1) groups.push({ type: "pin", key, pin: list[0] });
-    else
-      groups.push({
-        type: "cluster",
-        key,
-        lat: list.reduce((s, p) => s + p.lat, 0) / list.length,
-        lng: list.reduce((s, p) => s + p.lng, 0) / list.length,
-        count: list.length,
-        pins: list,
+/**
+ * The album map. One MapLibre instance lives for the whole page; albums are one clustered
+ * GeoJSON source, so hundreds of albums stay fast and dragging never rebuilds anything.
+ */
+export default function AlbumMap({ albums, selectedId, view, onSelect, onCluster, onMoveEnd, searchedPlace }) {
+  const holder = useRef(null);
+  const map = useRef(null);
+  const ready = useRef(false);
+  const appliedView = useRef(null);
+  const latest = useRef({ albums, onSelect, onCluster, onMoveEnd });
+  latest.current = { albums, onSelect, onCluster, onMoveEnd };
+
+  // Create the map once. Re-renders never touch it; unmount removes it.
+  useEffect(() => {
+    const instance = new maplibregl.Map({
+      container: holder.current,
+      style: mapStyle(),
+      center: [ISRAEL_VIEW.lng, ISRAEL_VIEW.lat],
+      zoom: ISRAEL_VIEW.zoom,
+      minZoom: 2,
+      maxZoom: 17,
+      attributionControl: { compact: true },
+      // Flat and north-up, and one finger always drags the map.
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+    });
+    map.current = instance;
+    instance.touchZoomRotate.disableRotation();
+    instance.keyboard.disableRotation();
+
+    instance.on("load", () => {
+      instance.addSource("albums", {
+        type: "geojson",
+        data: albumFeatures(latest.current.albums),
+        cluster: true,
+        clusterRadius: 50,
+        clusterMaxZoom: 15,
       });
-  }
-  return groups;
-}
+      instance.addSource("album-selected", { type: "geojson", data: EMPTY });
+      instance.addSource("album-place", { type: "geojson", data: EMPTY });
 
-function PinLayer({ pins, selectedId, onSelect, onCluster }) {
-  const map = useMap();
-  const [zoom, setZoom] = useState(() => map.getZoom());
-  useMapEvents({ zoomend: () => setZoom(map.getZoom()) });
-  // Cells use world coordinates, so dragging does not change clusters or recreate icons.
-  const groups = useMemo(() => clusterPins(pins, map, zoom), [pins, map, zoom]);
+      // An area with several albums: one circle with how many.
+      instance.addLayer({
+        id: "album-clusters",
+        type: "circle",
+        source: "albums",
+        filter: ["has", "point_count"],
+        paint: {
+          "circle-color": CLUSTER,
+          "circle-radius": ["interpolate", ["linear"], ["get", "point_count"], 1, 16, 10, 21, 50, 28],
+          "circle-stroke-color": "#FFFFFF",
+          "circle-stroke-width": 2.5,
+        },
+      });
+      instance.addLayer({
+        id: "album-cluster-count",
+        type: "symbol",
+        source: "albums",
+        filter: ["has", "point_count"],
+        layout: {
+          "text-field": ["get", "point_count_abbreviated"],
+          "text-font": ALBUM_FONT,
+          "text-size": 13,
+        },
+        paint: { "text-color": "#3A2A18" },
+      });
 
-  return groups.map((group) => {
-    if (group.type === "cluster") {
-      return (
-        <Marker
-          key={group.key}
-          position={[group.lat, group.lng]}
-          icon={clusterIcon(group, group.pins.some((pin) => pin.id === selectedId))}
-          zIndexOffset={500}
-          eventHandlers={{ click: () => onCluster(group.pins) }}
-        />
-      );
-    }
-    const pin = group.pin;
-    const selected = pin.id === selectedId;
-    return (
-      <Marker
-        key={pin.id}
-        position={[pin.lat, pin.lng]}
-        icon={pinIcon(pin.cover_url, pin.count, selected, pin.name)}
-        zIndexOffset={selected ? 1000 : 0}
-        eventHandlers={{ click: () => onSelect(pin.id) }}
-      />
-    );
-  });
-}
+      // A single album: a pin with its name above it.
+      instance.addLayer({
+        id: "album-selected-ring",
+        type: "circle",
+        source: "album-selected",
+        paint: {
+          "circle-radius": 15,
+          "circle-color": "rgba(10,132,255,0.18)",
+          "circle-stroke-color": TINT,
+          "circle-stroke-width": 2,
+        },
+      });
+      instance.addLayer({
+        id: "album-dots",
+        type: "circle",
+        source: "albums",
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": PIN,
+          "circle-radius": 7,
+          "circle-stroke-color": "#FFFFFF",
+          "circle-stroke-width": 2.5,
+        },
+      });
+      instance.addLayer({
+        id: "album-labels",
+        type: "symbol",
+        source: "albums",
+        filter: ["!", ["has", "point_count"]],
+        layout: {
+          "text-field": ["get", "name"],
+          "text-font": ALBUM_FONT,
+          "text-size": 12,
+          "text-anchor": "bottom",
+          "text-offset": [0, -0.9],
+          "text-max-width": 8,
+          "text-optional": true,
+        },
+        paint: { "text-color": "#2A1F17", "text-halo-color": "rgba(255,255,255,0.92)", "text-halo-width": 1.6 },
+      });
 
-export default function AlbumMap({ pins, selectedId, view, onSelect, onCluster, searchedPlace }) {
-  const initial = useMemo(
-    () => ({
-      center: [view?.lat ?? ISRAEL_VIEW.lat, view?.lng ?? ISRAEL_VIEW.lng],
-      zoom: view?.zoom ?? ISRAEL_VIEW.zoom,
-    }),
-    // Only the first render matters here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+      // The place a search landed on: a small dot, with its name under it.
+      instance.addLayer({
+        id: "place-dot",
+        type: "circle",
+        source: "album-place",
+        paint: {
+          "circle-color": TINT,
+          "circle-radius": 5.5,
+          "circle-stroke-color": "#FFFFFF",
+          "circle-stroke-width": 2,
+        },
+      });
+      instance.addLayer({
+        id: "place-label",
+        type: "symbol",
+        source: "album-place",
+        layout: {
+          "text-field": ["get", "name"],
+          "text-font": PLACE_FONT,
+          "text-size": 12,
+          "text-anchor": "top",
+          "text-offset": [0, 0.7],
+          "text-max-width": 8,
+        },
+        paint: { "text-color": "#0B4E8F", "text-halo-color": "rgba(255,255,255,0.95)", "text-halo-width": 1.6 },
+      });
 
-  return (
-    <MapContainer
-      center={initial.center}
-      zoom={initial.zoom}
-      zoomControl={false}
-      attributionControl={false}
-      minZoom={2}
-      maxZoom={17}
-      zoomAnimation={false}
-      fadeAnimation={false}
-      markerZoomAnimation={false}
-      className="album-map relative isolate z-0 h-full w-full"
-      worldCopyJump
-    >
-      <MapTiles />
-      <ZoomControl position="bottomleft" />
-      <AttributionControl position="bottomleft" prefix={false} />
-      <PinLayer pins={pins} selectedId={selectedId} onSelect={onSelect} onCluster={onCluster} />
-      <SearchedPlaceMarker place={searchedPlace} />
-      <MapViewport view={view} />
-    </MapContainer>
-  );
+      const source = instance.getSource("albums");
+
+      // Tapping an area zooms into it and lists the albums that sit there.
+      instance.on("click", "album-clusters", (event) => {
+        const feature = event.features?.[0];
+        if (!feature) return;
+        const id = feature.properties.cluster_id;
+        source.getClusterExpansionZoom(id, (error, zoom) => {
+          if (error) return;
+          instance.easeTo({ center: feature.geometry.coordinates, zoom, duration: 450 });
+        });
+        source.getClusterLeaves(id, 200, 0, (error, leaves) => {
+          if (error || !leaves?.length) return;
+          latest.current.onCluster?.(leaves.map((leaf) => leaf.properties.id));
+        });
+      });
+
+      const selectAlbum = (event) => {
+        const feature = event.features?.[0];
+        if (feature) latest.current.onSelect?.(feature.properties.id);
+      };
+      instance.on("click", "album-dots", selectAlbum);
+      instance.on("click", "album-labels", selectAlbum);
+
+      for (const layer of ["album-clusters", "album-dots", "album-labels"]) {
+        instance.on("mouseenter", layer, () => {
+          instance.getCanvas().style.cursor = "pointer";
+        });
+        instance.on("mouseleave", layer, () => {
+          instance.getCanvas().style.cursor = "";
+        });
+      }
+
+      const reportCenter = () => {
+        const center = instance.getCenter();
+        latest.current.onMoveEnd?.({ lat: center.lat, lng: center.lng });
+      };
+      instance.on("moveend", reportCenter);
+      reportCenter();
+
+      ready.current = true;
+    });
+
+    const observer = new ResizeObserver(() => instance.resize());
+    observer.observe(holder.current);
+    return () => {
+      observer.disconnect();
+      ready.current = false;
+      instance.remove();
+      map.current = null;
+    };
+  }, []);
+
+  // Album data changed: swap the source data, never the map.
+  useEffect(() => {
+    if (!ready.current) return;
+    map.current?.getSource("albums")?.setData(albumFeatures(albums));
+  }, [albums]);
+
+  // The selected album gets its ring.
+  useEffect(() => {
+    if (!ready.current) return;
+    const album = (albums || []).find((a) => a.id === selectedId);
+    map.current?.getSource("album-selected")?.setData(album ? onePoint(album.lat, album.lng) : EMPTY);
+  }, [albums, selectedId]);
+
+  // The searched place, if any.
+  useEffect(() => {
+    if (!ready.current) return;
+    map.current
+      ?.getSource("album-place")
+      ?.setData(searchedPlace ? onePoint(searchedPlace.lat, searchedPlace.lng, { name: searchedPlace.name || "" }) : EMPTY);
+  }, [searchedPlace]);
+
+  // Explicit moves (search, shortcuts, arriving from an album) fly there.
+  useEffect(() => {
+    if (!view || appliedView.current === view || !map.current) return;
+    appliedView.current = view;
+    map.current.flyTo({
+      center: [view.lng, view.lat],
+      zoom: view.zoom ?? map.current.getZoom(),
+      duration: 900,
+      essential: true,
+    });
+  }, [view]);
+
+  return <div ref={holder} className="h-full w-full" />;
 }

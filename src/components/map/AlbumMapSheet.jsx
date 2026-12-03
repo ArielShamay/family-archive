@@ -55,7 +55,7 @@ export default function AlbumMapSheet({ album, subAlbums = [], onClose }) {
                 </span>
               )}
               {years && <span>{years}</span>}
-              <span>{album.count || 0} תמונות</span>
+              {album.count ? <span>{album.count} תמונות</span> : null}
             </p>
           </div>
           <button

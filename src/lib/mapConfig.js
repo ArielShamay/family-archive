@@ -1,10 +1,9 @@
-// CARTO now requires a key. Tiles go through the signed, bounded server route;
-// the provider key never enters the browser bundle or a browser request.
+// OpenFreeMap needs no key, no account and no request limit; its attribution lives in the
+// map style itself, so the browser talks to the tile CDN directly.
 export const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
-export const OSM_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors &middot; &copy; <a href="https://carto.com/attribution/" target="_blank" rel="noreferrer">CARTO</a>';
 
-// Photon (Komoot) geocoding: worldwide autocomplete, including Hebrew queries.
+// Photon (Komoot) geocoding: worldwide search, including Hebrew queries.
+// Photon is built for autocomplete; the public Nominatim must not be used for type-ahead.
 export const PHOTON_SEARCH_URL = "https://photon.komoot.io/api/";
 export const PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse";
 
