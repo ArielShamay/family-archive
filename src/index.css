@@ -12,17 +12,17 @@
   :root {
     /* iOS light — system backgrounds, labels, and one blue tint. */
     --background: 240 16% 97%;        /* systemGroupedBackground */
-    --foreground: 0 0% 7%;            /* label */
+    --foreground: 240 2% 11%;         /* label #1C1C1E */
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 7%;
+    --card-foreground: 240 2% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 7%;
+    --popover-foreground: 240 2% 11%;
     --primary: 211 100% 50%;          /* systemBlue */
     --primary-foreground: 0 0% 100%;
     --secondary: 240 9% 94%;          /* systemGray6 */
     --secondary-foreground: 0 0% 7%;
     --muted: 240 9% 94%;
-    --muted-foreground: 240 4% 46%;   /* secondaryLabel */
+    --muted-foreground: 240 3% 42%;   /* secondaryLabel, AA on the sky */
     --accent: 211 100% 96%;
     --accent-foreground: 211 100% 42%;
     --destructive: 4 100% 59%;        /* systemRed */
@@ -37,6 +37,26 @@
     --chart-5: 280 70% 60%;
     --radius: 12px;
     --tabs-h: 84px;                   /* mobile tab bar height + its bottom offset */
+
+    /* summer backdrop — one palette for sky, sun, sea, hills and memories */
+    --sky-top: #D8EEF8;
+    --sky-mid: #FFF5E4;
+    --sky-bottom: #FBE9CC;
+    --sun-glow: 255 210 122;
+    --sea-band: #BFE3EE;
+    --hill-1: #CFE6C4;
+    --hill-2: #B5D7A5;
+    --memory-warm: #F3D3B8;
+
+    /* iOS materials */
+    --surface-material: rgba(255, 255, 255, 0.82);
+    --surface-material-thin: rgba(255, 255, 255, 0.72);
+    --surface-border: rgba(255, 255, 255, 0.6);
+    --surface-shadow: 0 1px 3px rgba(28, 28, 30, 0.05), 0 10px 28px rgba(28, 28, 30, 0.05);
+    --chrome-material: rgba(255, 253, 248, 0.62);
+    --photo-wash: rgba(255, 245, 228, 0.55);
+    --label: #1C1C1E;
+    --label-2: rgba(60, 60, 67, 0.8);
 
     /* named palette — kept so every screen still reads from one place */
     --sand: 240 16% 97%;
@@ -71,7 +91,7 @@
   /* ליל קיץ — only when the person picks it (or after sunset with "לפי השעה") */
   .dark {
       /* iOS dark — true black base, elevated cards, same blue tint. */
-      --background: 0 0% 0%;
+      --background: 235 32% 15%;
       --foreground: 0 0% 100%;
       --card: 240 6% 11%;            /* #1C1C1E */
       --card-foreground: 0 0% 100%;
@@ -116,6 +136,25 @@
       --sidebar-accent-foreground: 0 0% 100%;
       --sidebar-border: 240 3% 22%;
       --sidebar-ring: 210 100% 52%;
+
+      /* evening sky — deep blue, sunset purple, a low muted orange */
+      --sky-top: #1E2140;
+      --sky-mid: #3A2A4A;
+      --sky-bottom: #4A2E4F;
+      --sun-glow: 255 150 96;
+      --sea-band: #2B3550;
+      --hill-1: #2A3548;
+      --hill-2: #223044;
+      --memory-warm: #6A4A52;
+
+      --surface-material: rgba(28, 28, 30, 0.78);
+      --surface-material-thin: rgba(28, 28, 30, 0.66);
+      --surface-border: rgba(255, 255, 255, 0.1);
+      --surface-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.3);
+      --chrome-material: rgba(24, 24, 28, 0.66);
+      --photo-wash: rgba(30, 33, 64, 0.62);
+      --label: #FFFFFF;
+      --label-2: rgba(235, 235, 245, 0.6);
   }
 }
 
@@ -129,8 +168,14 @@
     scroll-behavior: smooth;
   }
 
+  /* The summer backdrop paints behind everything: the page itself stays transparent. */
+  html {
+    background-color: hsl(var(--background));
+  }
+
   body {
-    @apply bg-background text-foreground font-body;
+    @apply text-foreground font-body;
+    background-color: transparent;
     font-size: 17px;
     line-height: 1.55;
     overflow-x: hidden;
@@ -156,30 +201,61 @@
 @layer utilities {
   /* ---------- surfaces ---------- */
   /* System materials: translucent, blurred, no border and no drop shadow. */
+  /* iOS material: a surface that lets the summer view show through, softly blurred. */
+  .material {
+    background-color: var(--surface-material);
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    backdrop-filter: blur(16px) saturate(170%);
+    border: 1px solid var(--surface-border);
+    box-shadow: var(--surface-shadow);
+  }
+  .material-thin {
+    background-color: var(--surface-material-thin);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+  /* Bars that sit over the landscape: navigation bar, tab bar, sidebar. */
+  .chrome {
+    background-color: var(--chrome-material);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+  .photo-wash {
+    background-color: var(--photo-wash);
+  }
+
   .glass {
-    background: rgba(250, 250, 252, 0.74);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    background-color: var(--surface-material-thin);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
     border: 0;
     box-shadow: none;
   }
   .glass-strong {
-    background: rgba(250, 250, 252, 0.88);
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
-    border: 0;
-    box-shadow: none;
-  }
-  .glass-dark {
-    background: rgba(28, 28, 30, 0.72);
+    background-color: var(--surface-material);
     backdrop-filter: blur(24px) saturate(180%);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--surface-border);
+    box-shadow: var(--surface-shadow);
+  }
+  .glass-dark {
+    background-color: var(--surface-material);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
     border: 0;
     box-shadow: none;
   }
 
-  .dark .glass, .dark .glass-strong {
-    background: rgba(28, 28, 30, 0.78);
+  /* Every card surface is a material, wherever it is used in the app. */
+  .bg-card {
+    background-color: hsl(var(--card) / 0.82);
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    backdrop-filter: blur(16px) saturate(170%);
+  }
+  .bg-popover {
+    background-color: hsl(var(--popover) / 0.88);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
   }
 
   .grain::after {
@@ -288,6 +364,7 @@
     scroll-behavior: auto !important;
   }
   .ken-burns, .floaty, .drift-a, .drift-b, .twinkle, .wave-slide { animation: none !important; }
+  .summer-backdrop__cloud { animation: none !important; }
 }
 
 /* ============================================================
@@ -433,4 +510,136 @@
   background: rgba(255, 253, 248, 0.9) !important;
   color: hsl(var(--ink)) !important;
   border-color: rgba(42, 31, 23, 0.1) !important;
+}
+
+/* ============================================================
+   Summer backdrop — one fixed layer under the whole app
+   ============================================================ */
+.summer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -20;
+  overflow: hidden;
+  pointer-events: none;
+  background-image: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 48%, var(--sky-bottom) 100%);
+}
+
+/* A soft glow in the top corner, never a hard disc. */
+.summer-backdrop__sun {
+  position: absolute;
+  top: -20vmin;
+  right: -16vmin;
+  width: 92vmin;
+  height: 92vmin;
+  background-image: radial-gradient(
+    circle,
+    rgb(var(--sun-glow) / 0.45) 0%,
+    rgb(var(--sun-glow) / 0.2) 36%,
+    rgb(var(--sun-glow) / 0) 70%
+  );
+}
+.dark .summer-backdrop__sun { display: none; }
+
+/* Clouds drift on transform only, so the layer never repaints. */
+.summer-backdrop__cloud {
+  position: absolute;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.75);
+  filter: blur(20px);
+  will-change: transform;
+  animation-name: cloud-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.dark .summer-backdrop__cloud { display: none; }
+
+.cloud-1 { top: 12%; left: -26vw; width: 34vw; height: 7vw; min-width: 180px; min-height: 44px; animation-duration: 78s; animation-delay: -12s; }
+.cloud-2 { top: 26%; left: -30vw; width: 26vw; height: 6vw; min-width: 150px; min-height: 38px; opacity: 0.7; animation-duration: 92s; animation-delay: -48s; }
+.cloud-3 { top: 6%; left: -22vw; width: 20vw; height: 5vw; min-width: 120px; min-height: 32px; opacity: 0.6; animation-duration: 64s; animation-delay: -30s; }
+.cloud-4 { top: 38%; left: -28vw; width: 30vw; height: 6vw; min-width: 160px; min-height: 40px; opacity: 0.65; animation-duration: 86s; animation-delay: -66s; }
+
+@keyframes cloud-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(150vw, 0, 0); }
+}
+
+/* Stars exist only in the evening version. */
+.summer-backdrop__stars { display: none; }
+.dark .summer-backdrop__stars { display: block; }
+.summer-backdrop__star {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+/* A whisper of the family album: little polaroids at the edges. */
+.summer-backdrop__memories { position: absolute; inset: 0; }
+.memory-frame {
+  position: absolute;
+  width: 62px;
+  padding: 4px 4px 12px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px rgba(60, 45, 30, 0.14);
+  opacity: 0.16;
+}
+.memory-frame__inner {
+  display: block;
+  width: 100%;
+  height: 44px;
+  border-radius: 2px;
+}
+.memory-frame:nth-child(1) { top: 15%; left: 3%; transform: rotate(-9deg); }
+.memory-frame:nth-child(2) { top: 44%; left: 7%; transform: rotate(7deg); }
+.memory-frame:nth-child(3) { top: 64%; left: 2%; transform: rotate(-5deg); }
+.memory-frame:nth-child(4) { top: 8%; right: 5%; transform: rotate(6deg); }
+.memory-frame:nth-child(5) { top: 36%; right: 3%; transform: rotate(-7deg); }
+.memory-frame:nth-child(6) { top: 58%; right: 8%; transform: rotate(9deg); }
+.memory-frame:nth-child(7) { top: 78%; right: 4%; transform: rotate(-4deg); }
+.memory-frame:nth-child(8) { top: 76%; left: 6%; transform: rotate(5deg); }
+
+.memory-frame:nth-child(1) .memory-frame__inner { background-color: #F3D3B8; }
+.memory-frame:nth-child(2) .memory-frame__inner { background-color: #F6DCC2; }
+.memory-frame:nth-child(3) .memory-frame__inner { background-color: #E9D9C3; }
+.memory-frame:nth-child(4) .memory-frame__inner { background-color: #F2C9B4; }
+.memory-frame:nth-child(5) .memory-frame__inner { background-color: #EFD8B4; }
+.memory-frame:nth-child(6) .memory-frame__inner { background-color: #F5D2C0; }
+.memory-frame:nth-child(7) .memory-frame__inner { background-color: #E7D5BE; }
+.memory-frame:nth-child(8) .memory-frame__inner { background-color: #F1CDB2; }
+
+.dark .memory-frame {
+  background-color: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+  opacity: 0.12;
+}
+.dark .memory-frame__inner { background-color: var(--memory-warm); }
+
+/* The summer view along the bottom: sea, two hills, a tree and a few wildflowers. */
+.summer-backdrop__landscape {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  width: 100%;
+  height: 22vh;
+  min-height: 150px;
+}
+.landscape-sea { fill: var(--sea-band); }
+.landscape-wave { fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 2; }
+.landscape-hill-1 { fill: var(--hill-1); }
+.landscape-hill-2 { fill: var(--hill-2); }
+.landscape-tree { fill: var(--hill-2); opacity: 0.55; }
+.landscape-trunk { stroke: var(--hill-2); stroke-width: 4; }
+.landscape-flower { fill: var(--hill-2); opacity: 0.45; }
+.dark .landscape-wave { stroke: rgba(255, 255, 255, 0.14); }
+
+/* Evening only: a low sunset glow behind the hills. */
+.dark .summer-backdrop::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 34vh;
+  background-image: radial-gradient(60% 100% at 50% 100%, rgba(255, 138, 76, 0.26) 0%, rgba(255, 138, 76, 0) 70%);
 }

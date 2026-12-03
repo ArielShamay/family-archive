@@ -79,7 +79,7 @@ export default function WelcomeFlow({ user, onDone }) {
   const last = step === SLIDES.length + 1;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-background" dir="rtl">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-background/70 backdrop-blur-xl" dir="rtl">
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <Image src={SCENES.picnic} alt="" fittingType="fill" className="h-full w-full opacity-[0.16]" />
         <div className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/90 to-background" />

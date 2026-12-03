@@ -28,8 +28,8 @@ export function useAppInfo() {
 // shows them returns <MfaScreen> in place of its own layout instead of nesting them in its card.
 export function MfaScreen({ children }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4 py-8">
-      <div className="w-full max-w-md bg-card rounded-2xl shadow-sm border border-border p-8">{children}</div>
+    <div className="min-h-screen flex items-center justify-center px-4 py-8">
+      <div className="material w-full max-w-md rounded-2xl p-8">{children}</div>
     </div>
   );
 }

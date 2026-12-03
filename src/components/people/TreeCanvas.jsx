@@ -131,7 +131,7 @@ export default function TreeCanvas({ persons, relationships }) {
     return () => el.removeEventListener("wheel", handler);
   }, []);
 
-  const btn = "flex h-10 w-10 items-center justify-center rounded-md bg-card border shadow-sm hover:bg-secondary";
+  const btn = "flex h-11 w-11 items-center justify-center rounded-[10px] border border-border/60 bg-card hover:bg-secondary";
 
   return (
     <div

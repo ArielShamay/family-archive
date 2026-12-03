@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authed/map")({
 
 const EMPTY_ALBUMS = [];
 const quickBtn =
-  "flex h-11 items-center gap-1.5 rounded-full border bg-card px-4 text-[15px] font-medium shadow-float hover:bg-accent";
+  "flex h-11 items-center gap-1.5 rounded-[10px] border border-border/60 bg-card px-4 text-[15px] font-medium hover:bg-accent";
 
 function MapPage() {
   const { album: focusId } = Route.useSearch();
@@ -141,7 +141,7 @@ function MapPage() {
         </span>
       </div>
 
-      <div className="relative isolate h-[58vh] min-h-[360px] overflow-hidden rounded-3xl border border-border/60 bg-secondary shadow-polaroid lg:h-[calc(100vh-260px)]">
+      <div className="relative isolate h-[58vh] min-h-[360px] overflow-hidden rounded-2xl border border-border/60 bg-secondary shadow-float lg:h-[calc(100vh-260px)]">
         <ClientOnly fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
           <Suspense fallback={<div className="h-full w-full animate-pulse bg-secondary" />}>
             <AlbumMap
@@ -172,7 +172,7 @@ function MapPage() {
 
         {isPending && (
           <div className="pointer-events-none absolute inset-x-3 bottom-4 z-10 flex justify-center">
-            <div className="flex items-center gap-2 rounded-md border bg-card px-4 py-3 text-sm shadow-float">
+            <div className="flex items-center gap-2 rounded-[10px] border border-border/60 bg-card px-4 py-3 text-sm">
               <Skeleton className="h-4 w-4 rounded-full" />
               טוען את האלבומים...
             </div>
@@ -198,8 +198,8 @@ function MapPage() {
 
       <div className="mt-4 space-y-3">
         {!isPending && pins.length === 0 && (
-          <div className="flex items-start gap-3 rounded-3xl border border-border/70 bg-card p-4 shadow-polaroid">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-golden-hour text-ink shadow-sun">
+          <div className="material flex items-start gap-3 rounded-2xl p-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
               <MapIcon className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">

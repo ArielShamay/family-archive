@@ -6,16 +6,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 const ALL = "__all";
 
-function Field({ label, children }) {
+// An iOS inset group: one material card, a label on the right, its control on the left.
+function Row({ label, children }) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-[13px] text-muted-foreground">{label}</span>
-      {children}
-    </label>
+    <div className="flex min-h-[52px] items-center justify-between gap-3 border-b border-border/40 last:border-b-0">
+      <span className="shrink-0 text-[15px] font-medium">{label}</span>
+      <div className="flex min-w-0 justify-end">{children}</div>
+    </div>
   );
 }
 
-const select = "h-11 rounded-md text-[15px] min-w-36";
+const field = "h-9 rounded-lg border-0 bg-secondary px-2 text-[15px]";
+const select = "h-9 min-w-[128px] rounded-lg border-0 bg-secondary text-[15px]";
 
 export default function SearchFilters({ filters, onChange }) {
   const { data: albums = [] } = useAllAlbums();
@@ -26,36 +28,39 @@ export default function SearchFilters({ filters, onChange }) {
   const pick = (v) => (v === ALL ? undefined : v);
 
   return (
-    <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 pt-3">
-      <Field label="משנה">
+    <div className="material mt-3 rounded-2xl px-4">
+      <Row label="משנה">
         <Input
           type="number"
           inputMode="numeric"
+          aria-label="משנה"
           placeholder="1970"
           value={filters.from ?? ""}
           onChange={(e) => set({ from: e.target.value ? Number(e.target.value) : undefined })}
-          className="h-11 w-24 rounded-md text-[15px]"
+          className={`${field} w-24 text-end`}
         />
-      </Field>
-      <Field label="עד שנה">
+      </Row>
+      <Row label="עד שנה">
         <Input
           type="number"
           inputMode="numeric"
+          aria-label="עד שנה"
           placeholder="1999"
           value={filters.to ?? ""}
           onChange={(e) => set({ to: e.target.value ? Number(e.target.value) : undefined })}
-          className="h-11 w-24 rounded-md text-[15px]"
+          className={`${field} w-24 text-end`}
         />
-      </Field>
-      <Field label="מקום">
+      </Row>
+      <Row label="מקום">
         <Input
+          aria-label="מקום"
           placeholder="דלתון"
           value={filters.place ?? ""}
           onChange={(e) => set({ place: e.target.value || undefined })}
-          className="h-11 w-32 rounded-md text-[15px]"
+          className={`${field} w-32`}
         />
-      </Field>
-      <Field label="אדם">
+      </Row>
+      <Row label="אדם">
         <Select value={filters.personId || ALL} onValueChange={(v) => set({ personId: pick(v) })} dir="rtl">
           <SelectTrigger className={select} aria-label="סינון לפי אדם"><SelectValue placeholder="כולם" /></SelectTrigger>
           <SelectContent>
@@ -63,8 +68,8 @@ export default function SearchFilters({ filters, onChange }) {
             {people.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
           </SelectContent>
         </Select>
-      </Field>
-      <Field label="אלבום">
+      </Row>
+      <Row label="אלבום">
         <Select value={filters.albumId || ALL} onValueChange={(v) => set({ albumId: pick(v) })} dir="rtl">
           <SelectTrigger className={select} aria-label="סינון לפי אלבום"><SelectValue placeholder="כולם" /></SelectTrigger>
           <SelectContent>
@@ -72,8 +77,8 @@ export default function SearchFilters({ filters, onChange }) {
             {albums.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
           </SelectContent>
         </Select>
-      </Field>
-      <Field label="הועלה על ידי">
+      </Row>
+      <Row label="הועלה על ידי">
         <Select value={filters.uploader || ALL} onValueChange={(v) => set({ uploader: pick(v) })} dir="rtl">
           <SelectTrigger className={select} aria-label="סינון לפי מעלה"><SelectValue placeholder="כולם" /></SelectTrigger>
           <SelectContent>
@@ -81,8 +86,8 @@ export default function SearchFilters({ filters, onChange }) {
             {family.map((f) => <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>)}
           </SelectContent>
         </Select>
-      </Field>
-      <Field label="סוג">
+      </Row>
+      <Row label="סוג">
         <Select value={filters.type || ALL} onValueChange={(v) => set({ type: pick(v) })} dir="rtl">
           <SelectTrigger className={select} aria-label="סינון לפי סוג"><SelectValue placeholder="הכל" /></SelectTrigger>
           <SelectContent>
@@ -91,7 +96,7 @@ export default function SearchFilters({ filters, onChange }) {
             <SelectItem value="video">סרטונים בלבד</SelectItem>
           </SelectContent>
         </Select>
-      </Field>
+      </Row>
     </div>
   );
 }

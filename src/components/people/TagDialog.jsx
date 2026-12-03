@@ -130,7 +130,7 @@ export default function TagDialog({ open, item, onClose }) {
         </div>
       </div>
 
-      <div className="max-h-[45vh] overflow-y-auto rounded-t-lg bg-background p-3 text-foreground">
+      <div className="max-h-[45vh] overflow-y-auto rounded-t-lg bg-card p-3 text-foreground">
         {isLoading ? (
           <div className="flex h-16 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : !pending ? (

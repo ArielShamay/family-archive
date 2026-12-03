@@ -1,16 +1,15 @@
 import RotatingBackdrop from "@/components/summer/RotatingBackdrop";
 
 /**
- * The system background, with the family's own photos drifting behind it at a whisper
- * so the page stays calm and text keeps full contrast.
+ * The family's own photos drifting over the summer sky, washed warm so they join the
+ * palette and never fight the text. The landscape below stays clear of them.
  */
 export default function AppBackground() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background">
-      <div className="absolute inset-0 opacity-[0.07]">
+    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 bottom-[20vh] -z-10 overflow-hidden">
+      <div className="absolute inset-0 opacity-60">
         <RotatingBackdrop />
       </div>
-      <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/70 to-background" />
     </div>
   );
 }

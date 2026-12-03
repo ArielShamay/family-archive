@@ -44,24 +44,21 @@ function TreePage() {
 
   return (
     <div className="py-5 pb-10">
-      <Link to="/" className="mb-2 inline-flex h-10 items-center gap-1 text-[15px] text-muted-foreground hover:text-foreground">
-        <ChevronRight className="h-4 w-4" />
-        חזרה לאלבומים
+      <Link to="/" className="-ms-1 mb-1 inline-flex h-11 items-center gap-0.5 text-[17px] text-primary">
+        <ChevronRight className="h-5 w-5" />
+        חזרה
       </Link>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 font-heading text-[32px] font-bold">
-          <GitBranch className="h-7 w-7 text-primary" />
-          העץ המשפחתי
-        </h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-[34px] font-bold leading-[1.1] tracking-[-0.02em] md:text-[40px]">העץ המשפחתי</h1>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setAdding(true)} className="h-11 rounded-md px-4 text-[15px]">
+          <Button variant="outline" onClick={() => setAdding(true)} className="h-11 rounded-[10px] px-4 text-[15px]">
             <UserPlus className="h-4 w-4" />
             אדם חדש
           </Button>
           {user?.role === "admin" && (
             <>
               <input ref={file} type="file" accept=".ged,.txt,text/plain" className="hidden" onChange={onFile} />
-              <Button variant="outline" onClick={() => file.current?.click()} disabled={importing} className="h-11 rounded-md px-4 text-[15px]">
+              <Button variant="outline" onClick={() => file.current?.click()} disabled={importing} className="h-11 rounded-[10px] px-4 text-[15px]">
                 {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                 ייבוא GEDCOM
               </Button>

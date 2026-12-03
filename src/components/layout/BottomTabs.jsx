@@ -9,7 +9,7 @@ export default function BottomTabs() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/85 backdrop-blur-xl lg:hidden"
+      className="chrome fixed inset-x-0 bottom-0 z-40 border-t border-border/60 lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="flex items-stretch justify-around px-1 pt-1.5 pb-1">

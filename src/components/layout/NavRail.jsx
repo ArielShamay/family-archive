@@ -17,7 +17,7 @@ export default function NavRail({ user }) {
   const active = (item) => (item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`));
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-30 hidden w-[248px] flex-col border-l border-border/70 bg-background/80 px-3 py-5 backdrop-blur-xl lg:flex">
+    <aside className="chrome fixed inset-y-0 right-0 z-30 hidden w-[248px] flex-col border-l border-border/60 px-3 py-5 lg:flex">
       <div className="mb-6 px-3">
         <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.01em]">הארכיון המשפחתי</h1>
         <p className="mt-0.5 text-[13px] text-muted-foreground">הזיכרונות של המשפחה</p>

@@ -37,6 +37,8 @@ export default function RotatingBackdrop() {
           }`}
         />
       ))}
+      {/* Warm wash, so the photos join the summer palette. Without albums it never renders. */}
+      <div className="photo-wash absolute inset-0" />
     </div>
   );
 }

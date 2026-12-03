@@ -54,7 +54,7 @@ function SearchPage() {
 
   return (
     <div className="py-5 pb-10">
-      <h1 className="mb-4 font-heading text-[32px] font-bold">חיפוש</h1>
+      <h1 className="mb-3 pt-2 text-[34px] font-bold leading-[1.1] tracking-[-0.02em] md:text-[40px]">חיפוש</h1>
       <SearchBox
         value={q}
         onChange={setQ}

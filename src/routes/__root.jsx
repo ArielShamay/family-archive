@@ -5,6 +5,7 @@ import { NotFound } from "@/components/NotFound";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/AuthContext";
 import { ThemeProvider } from "@/lib/ThemeContext";
+import SummerBackdrop from "@/components/summer/SummerBackdrop";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import { STALE_MODULE_SCRIPT } from "@/lib/staleModule";
 import { Base44Scripts } from "base44:document";
@@ -18,7 +19,7 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "הארכיון המשפחתי" },
       { name: "description", content: "ארכיון התמונות הפרטי של המשפחה" },
-      { name: "theme-color", content: "#F6F6F9" },
+      { name: "theme-color", content: "#D8EEF8" },
       // A Referer is required by the OpenStreetMap tile policy: never strip it.
       { name: "referrer", content: "strict-origin-when-cross-origin" },
     ],
@@ -38,6 +39,8 @@ function RootComponent() {
       <ThemeProvider>
         {/* Follows the device's reduce-motion setting for every framer-motion animation. */}
         <MotionConfig reducedMotion="user">
+          {/* One fixed layer behind every screen, auth pages included. */}
+          <SummerBackdrop />
           <Outlet />
           <Toaster position="bottom-center" dir="rtl" offset={88} />
         </MotionConfig>

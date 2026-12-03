@@ -16,7 +16,7 @@ export default function SearchBox({ value, onChange, onSubmit, busy }) {
         onChange={(e) => onChange(e.target.value)}
         placeholder="למשל: סבתא רחל בים, חתונות בשנות ה-80, דלתון 2021"
         aria-label="חיפוש בארכיון"
-        className="h-14 w-full rounded-lg border bg-card pr-12 pl-12 text-[17px] shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-14 w-full rounded-[10px] border border-border/60 bg-card pr-12 pl-12 text-[17px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
         enterKeyHint="search"
       />
       <span className="absolute left-3 top-1/2 -translate-y-1/2">

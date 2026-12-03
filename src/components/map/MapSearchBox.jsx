@@ -6,7 +6,7 @@ export default function MapSearchBox({ onPickAlbum, onPickPlace }) {
   const search = useMapSearch({ onPickAlbum, onPickPlace });
   return (
     <div className="relative" onKeyDown={(event) => { if (event.key === "Escape") search.dismiss(); }}>
-      <form onSubmit={search.submit} role="search" className="flex items-center gap-2 rounded-md border bg-card px-3 shadow-float">
+      <form onSubmit={search.submit} role="search" className="flex items-center gap-2 rounded-[10px] border border-border/60 bg-card px-3">
         <button type="submit" className="flex h-10 w-7 shrink-0 items-center justify-center text-muted-foreground" aria-label="חיפוש במפה">
           <Search className="h-4 w-4" />
         </button>

@@ -44,7 +44,7 @@ export default function MonthSection({ sec, width, rowH, view, selected, tilePro
 
   return (
     <section className="absolute inset-x-0" style={{ top: sec.top, height: sec.h }}>
-      <h2 className="sticky top-14 lg:top-0 z-10 h-12 flex items-center gap-2 bg-background/95 backdrop-blur font-heading font-bold text-lg">
+      <h2 className="chrome sticky top-14 lg:top-0 z-10 h-12 flex items-center gap-2 border-b border-border/40 font-heading font-bold text-lg">
         {monthLabel(sec.key)}
         <span className="text-sm font-normal text-muted-foreground">{sec.count}</span>
       </h2>

@@ -7,7 +7,7 @@ import NotificationBell from "@/components/notifications/NotificationBell";
 export default function MobileTopBar({ user }) {
   return (
     <header
-      className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur-xl lg:hidden"
+      className="chrome sticky top-0 z-30 border-b border-border/60 lg:hidden"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
     >
       <div className="flex h-12 items-center justify-between px-4">
