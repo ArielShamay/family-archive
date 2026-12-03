@@ -28,7 +28,12 @@ export default function useMapSearch({ onPickAlbum, onPickPlace, centerRef }) {
 
   const lookup = async (term, id, chooseFirst = false) => {
     const center = centerRef?.current || null;
-    const bias = center ? { lat: center.lat, lng: center.lng } : undefined;
+    // Only a real point travels with the query: a world copy can hand back an out-of-range
+    // longitude, and the request must still be valid.
+    const bias =
+      center && Number.isFinite(center.lat) && Number.isFinite(center.lng)
+        ? { lat: center.lat, lng: center.lng }
+        : undefined;
     setBusy(true);
     setError(false);
     try {
@@ -45,7 +50,8 @@ export default function useMapSearch({ onPickAlbum, onPickPlace, centerRef }) {
       setFound(next);
       if (chooseFirst && next.results[0]) pickPlace(next.results[0]);
       else if (chooseFirst && next.albums[0]) pickAlbum(next.albums[0]);
-    } catch {
+    } catch (failure) {
+      console.error("Map search failed:", failure?.message || failure);
       if (id === sequence.current) { setError(true); setFound(EMPTY); }
     } finally { if (id === sequence.current) setBusy(false); }
   };

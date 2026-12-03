@@ -202,19 +202,29 @@ const cachePlace = (key, value) => {
 // Photon supports autocomplete. Do not send autocomplete traffic to public Nominatim.
 async function photon(url) {
   const res = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "FamilyArchive/1.0" },
-    signal: AbortSignal.timeout(4000),
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(6000),
   });
-  if (!res.ok) throw new Error("Place search unavailable");
+  if (!res.ok) {
+    // A 4xx from Photon names the offending parameter, so its body is the thing to read.
+    const body = await res.text().catch(() => "");
+    console.error(`Photon ${res.status} for ${url}: ${body.slice(0, 400)}`);
+    throw Object.assign(new Error(`Place search failed (${res.status})`), { status: res.status });
+  }
   return res.json();
 }
 
-// Cities and villages come first, streets last: a family map is about places, not house numbers.
+// A city always outranks the district and the province that carry its name, and a street
+// comes last: a family map is about places, not house numbers.
 const PLACE_RANK = {
-  country: 0, state: 1, city: 2, town: 3, village: 4, municipality: 5, county: 6,
-  borough: 7, suburb: 8, quarter: 9, neighbourhood: 9, locality: 10, district: 11,
+  city: 0, town: 1, village: 2, municipality: 2, locality: 3,
+  borough: 4, suburb: 4, quarter: 4, neighbourhood: 4,
+  county: 5, district: 6, state: 7, country: 8,
   street: 20, house: 30,
 };
+
+// Punctuation and spacing never decide a match: "תל אביב" must boost "תל אביב–יפו".
+const plain = (value) => String(value || "").toLowerCase().replace(/[\s\-–—'"׳״.,]/g, "");
 
 const distanceKm = (a, b) => {
   const rad = Math.PI / 180;
@@ -224,8 +234,12 @@ const distanceKm = (a, b) => {
   return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
 };
 
-// `placesOnly` asks Photon for place objects (city, town, village, suburb…) instead of roads
-// and house numbers, which is what the map search needs.
+// `placesOnly` asks Photon for place objects instead of roads and house numbers, which is
+// what the map search needs. Only these layer names exist: house, street, locality,
+// district, city, county, state, country. No `lang` parameter either: Photon rejects any
+// value but default/de/en/fr, and its default is the local name (Hebrew in Israel).
+const PLACE_LAYERS = ["city", "locality", "district", "county", "state", "country"];
+
 async function geocodeSearch(q, bias, placesOnly) {
   const params = new URLSearchParams({
     q,
@@ -233,11 +247,11 @@ async function geocodeSearch(q, bias, placesOnly) {
     lat: String(bias.lat),
     lon: String(bias.lng),
   });
-  if (placesOnly) params.set("osm_tag", "place");
+  if (placesOnly) for (const layer of PLACE_LAYERS) params.append("layer", layer);
   const json = await photon(`${PHOTON_SEARCH_URL}?${params}`);
   const seen = new Set();
   return (json.features || [])
-    .map((feature) => placeOf(feature, bias))
+    .map((feature) => placeOf(feature, bias, q))
     .filter(Boolean)
     .sort((a, b) => a.rank - b.rank || a.distance - b.distance)
     // One entry per name: no "חיפה" four times, no "Paris" twice.
@@ -256,19 +270,25 @@ async function geocodeReverse(lat, lng) {
   return (json.features || []).map(placeOf).filter(Boolean)[0] || null;
 }
 
-function placeOf(feature, bias) {
+function placeOf(feature, bias, query) {
   const p = feature?.properties || {};
   const [lng, lat] = feature?.geometry?.coordinates || [];
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   const name = p.name || p.street || p.city || p.county || p.state || "";
   if (!name) return null;
+  // In search, only real places and boundaries: a landuse polygon named after a
+  // neighbourhood ("מעונות סטודנטים…") is noise next to the city itself.
+  if (bias && p.osm_key !== "place" && p.osm_key !== "boundary") return null;
   const extra = [p.city || p.county, p.state, p.country]
     .filter((value, i, all) => value && value !== name && all.indexOf(value) === i);
   const place = { id: `${p.osm_type || ""}${p.osm_id || `${lat},${lng}`}`, name,
     detail: extra.join(" · "), label: [name, ...extra.slice(0, 1)].join(", "), lat, lng };
   // Ranking only matters for search, never for a reverse lookup.
   if (!bias) return place;
-  return { ...place, rank: PLACE_RANK[p.type] ?? 15, distance: distanceKm(bias, { lat, lng }) };
+  // A name that begins with what was typed wins, whatever kind of place it is.
+  const typed = plain(query);
+  const boost = typed && plain(name).startsWith(typed) ? 12 : 0;
+  return { ...place, rank: (PLACE_RANK[p.type] ?? 15) - boost, distance: distanceKm(bias, { lat, lng }) };
 }
 
 export const searchPlaces = createServerFn({ method: "POST" })
@@ -277,20 +297,39 @@ export const searchPlaces = createServerFn({ method: "POST" })
     q: z.string().trim().min(2).max(80),
     includeAlbums: z.boolean().optional(),
     placesOnly: z.boolean().optional(),
-    center: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
+    center: z.object({ lat: z.number(), lng: z.number() }).optional(),
   }))
   .handler(async ({ data, context }) => {
     // Results lean towards the area the map is showing, and are cached per area.
-    const bias = data.center || { lat: ISRAEL_BIAS.lat, lng: ISRAEL_BIAS.lon };
+    // A world copy can hand the map a longitude outside ±180, so the centre is clamped,
+    // never rejected: a search must still answer.
+    const bias = data.center
+      ? {
+          lat: Math.max(-85, Math.min(85, data.center.lat)),
+          lng: Math.max(-180, Math.min(180, data.center.lng)),
+        }
+      : { lat: ISRAEL_BIAS.lat, lng: ISRAEL_BIAS.lon };
     const key = `q:${data.q.toLowerCase()}|${bias.lat.toFixed(1)},${bias.lng.toFixed(1)}|${data.placesOnly ? 1 : 0}`;
     const pattern = data.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const [found, albumPage] = await Promise.all([
       placeCache.has(key) ? placeCache.get(key) : geocodeSearch(data.q, bias, data.placesOnly)
         .then((results) => ({ results, unavailable: false }))
         .catch(() => ({ results: [], unavailable: true })),
-      data.includeAlbums ? context.getBase44().entities.Album.filter({ $or: [
-        { name: { $regex: pattern, $options: "i" } }, { place_name: { $regex: pattern, $options: "i" } },
-      ] }, { sort: "name", limit: 4 }) : { items: [] },
+      // An album query that fails must never take the place results down with it.
+      data.includeAlbums
+        ? context
+            .getBase44()
+            .entities.Album.filter(
+              {
+                $or: [
+                  { name: { $regex: pattern, $options: "i" } },
+                  { place_name: { $regex: pattern, $options: "i" } },
+                ],
+              },
+              { sort: "name", limit: 4 },
+            )
+            .catch(() => ({ items: [] }))
+        : { items: [] },
     ]);
     if (found.results.length) cachePlace(key, found);
     return { ...found, albums: albumPage.items.map((a) => ({ id: a.id, name: a.name, place_name: a.place_name })) };
@@ -340,6 +379,12 @@ export const getMapAlbums = createServerFn({ method: "GET" })
       }
     }));
 
+    // The year range is two numbers, so the pins can be filtered without sending dates.
+    const yearOf = (value) => {
+      const year = Number(String(value || "").slice(0, 4));
+      return Number.isFinite(year) && year > 1800 ? year : null;
+    };
+
     return albums.map((a) => {
       const coverId = [a.cover_media_id, a.auto_cover_media_id].find((id) => id && signed.has(id));
       return {
@@ -347,6 +392,8 @@ export const getMapAlbums = createServerFn({ method: "GET" })
         name: a.name,
         lat: a.lat,
         lng: a.lng,
+        y0: yearOf(a.date_start),
+        y1: yearOf(a.date_end) ?? yearOf(a.date_start),
         coverThumbUrl: coverId ? signed.get(coverId) : null,
       };
     });

@@ -10,10 +10,20 @@ const PIN = "#D9663F";
 const CLUSTER = "#E9A85C";
 const TINT = "#0A84FF";
 
-const albumFeatures = (albums) => ({
+// A year range narrows the pins before they reach the source, so the clusters count only
+// what is shown. An album with no date at all is hidden while a range is active.
+const inYears = (album, range) => {
+  if (!range) return true;
+  const from = Number.isFinite(album.y0) ? album.y0 : album.y1;
+  const to = Number.isFinite(album.y1) ? album.y1 : album.y0;
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return false;
+  return to >= range[0] && from <= range[1];
+};
+
+const albumFeatures = (albums, range) => ({
   type: "FeatureCollection",
   features: (albums || [])
-    .filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lng))
+    .filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lng) && inYears(a, range))
     .map((a) => ({
       type: "Feature",
       geometry: { type: "Point", coordinates: [a.lng, a.lat] },
@@ -33,13 +43,13 @@ const onePoint = (lat, lng, properties = {}) =>
  * The album map. One MapLibre instance lives for the whole page; albums are one clustered
  * GeoJSON source, so hundreds of albums stay fast and dragging never rebuilds anything.
  */
-export default function AlbumMap({ albums, selectedId, view, onSelect, onCluster, onMoveEnd, searchedPlace }) {
+export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect, onCluster, onMoveEnd, searchedPlace }) {
   const holder = useRef(null);
   const map = useRef(null);
   const ready = useRef(false);
   const appliedView = useRef(null);
-  const latest = useRef({ albums, selectedId, searchedPlace, onSelect, onCluster, onMoveEnd });
-  latest.current = { albums, selectedId, searchedPlace, onSelect, onCluster, onMoveEnd };
+  const latest = useRef({ albums, yearRange, selectedId, searchedPlace, onSelect, onCluster, onMoveEnd });
+  latest.current = { albums, yearRange, selectedId, searchedPlace, onSelect, onCluster, onMoveEnd };
 
   // Create the map once. Re-renders never touch it; unmount removes it.
   useEffect(() => {
@@ -50,6 +60,13 @@ export default function AlbumMap({ albums, selectedId, view, onSelect, onCluster
       zoom: ISRAEL_VIEW.zoom,
       minZoom: 2,
       maxZoom: 17,
+      // Zooming out fast never leaves an empty white margin: the world repeats, and anything
+      // past the widest bounds shows the style's own sand background.
+      maxBounds: [
+        [-179.9, -60],
+        [179.9, 78],
+      ],
+      renderWorldCopies: true,
       attributionControl: { compact: true },
       // Flat and north-up, and one finger always drags the map.
       dragRotate: false,
@@ -60,10 +77,13 @@ export default function AlbumMap({ albums, selectedId, view, onSelect, onCluster
     instance.touchZoomRotate.disableRotation();
     instance.keyboard.disableRotation();
 
+    // Zoom buttons for a mouse: a trackpad has no pinch. Positioned by CSS, see index.css.
+    instance.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+
     instance.on("load", () => {
       instance.addSource("albums", {
         type: "geojson",
-        data: albumFeatures(latest.current.albums),
+        data: albumFeatures(latest.current.albums, latest.current.yearRange),
         cluster: true,
         clusterRadius: 50,
         clusterMaxZoom: 15,
@@ -229,11 +249,11 @@ export default function AlbumMap({ albums, selectedId, view, onSelect, onCluster
     };
   }, []);
 
-  // Album data changed: swap the source data, never the map.
+  // Album data or the year range changed: swap the source data, never the map.
   useEffect(() => {
     if (!ready.current) return;
-    map.current?.getSource("albums")?.setData(albumFeatures(albums));
-  }, [albums]);
+    map.current?.getSource("albums")?.setData(albumFeatures(albums, yearRange));
+  }, [albums, yearRange]);
 
   // The selected album gets its ring.
   useEffect(() => {

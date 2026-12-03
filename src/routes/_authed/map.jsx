@@ -7,6 +7,7 @@ import { ISRAEL_VIEW, WORLD_VIEW } from "@/lib/mapConfig";
 import MapSearchBox from "@/components/map/MapSearchBox";
 import AlbumMapSheet from "@/components/map/AlbumMapSheet";
 import MapAreaSheet from "@/components/map/MapAreaSheet";
+import YearRangeSlider from "@/components/map/YearRangeSlider";
 
 const AlbumMap = lazy(() => import("@/components/map/AlbumMap"));
 
@@ -40,6 +41,16 @@ function MapPage() {
     () => (areaIds || []).map((id) => albums.find((a) => a.id === id)).filter(Boolean),
     [areaIds, albums],
   );
+
+  // The years the pinned albums actually cover, so the slider never offers an empty period.
+  const years = useMemo(() => {
+    const values = albums.flatMap((a) => [a.y0, a.y1]).filter((v) => Number.isFinite(v));
+    if (!values.length) return null;
+    return [Math.min(...values), Math.max(...values)];
+  }, [albums]);
+  const [range, setRange] = useState(null);
+  const activeRange = range || years;
+  const filtering = !!(years && activeRange && (activeRange[0] > years[0] || activeRange[1] < years[1]));
 
   const goTo = (target) => setView({ ...target, ts: Date.now() });
 
@@ -87,13 +98,14 @@ function MapPage() {
       </div>
 
       {/* Mobile: the map fills every pixel between the navigation bar and the tab bar, like Apple Maps. */}
-      <div className="fixed inset-x-0 bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom))] top-[calc(env(safe-area-inset-top)+48px)] z-0 overflow-hidden border-y border-border/60 bg-[var(--map-land)] lg:static lg:h-[calc(100vh-250px)] lg:rounded-2xl lg:border">
+      <div className="map-shell fixed inset-x-0 bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom))] top-[calc(env(safe-area-inset-top)+48px)] z-0 overflow-hidden border-y border-border/60 bg-[var(--map-land)] lg:static lg:h-[calc(100vh-250px)] lg:rounded-2xl lg:border">
         <ClientOnly fallback={<div className="h-full w-full bg-[var(--map-land)]" />}>
           <Suspense fallback={<div className="h-full w-full bg-[var(--map-land)]" />}>
             <AlbumMap
               albums={albums}
               selectedId={selectedId}
               view={view}
+              yearRange={filtering ? activeRange : null}
               onSelect={focusAlbum}
               onCluster={openArea}
               onMoveEnd={(center) => { centerRef.current = center; }}
@@ -143,6 +155,12 @@ function MapPage() {
               <MapPin className="h-4 w-4" />
               לאלבומים
             </Link>
+          </div>
+        )}
+
+        {!selected && areaAlbums.length === 0 && years && years[0] < years[1] && (
+          <div className="absolute inset-x-3 bottom-3 z-20 lg:inset-x-auto lg:bottom-4 lg:start-4 lg:w-[340px]">
+            <YearRangeSlider min={years[0]} max={years[1]} value={activeRange} onChange={setRange} />
           </div>
         )}
 
