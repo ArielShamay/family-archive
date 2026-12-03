@@ -29,7 +29,7 @@ export default function YearScrubber({ layout, total, containerRef, viewTop }) {
   return (
     <div
       ref={track}
-      className="group fixed left-0 top-28 bottom-24 lg:top-16 lg:bottom-10 w-12 z-20 touch-none select-none cursor-pointer"
+      className="group fixed left-0 top-28 bottom-[calc(var(--tabs-h)+16px)] lg:top-16 lg:bottom-10 w-12 z-20 touch-none select-none cursor-pointer"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         jump(e.clientY);

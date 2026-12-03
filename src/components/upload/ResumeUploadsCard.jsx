@@ -12,7 +12,7 @@ export default function ResumeUploadsCard({ pending, onDone }) {
     onDone();
   };
   return (
-    <div className="fixed z-40 bottom-20 lg:bottom-6 inset-x-3 sm:inset-x-auto sm:left-6 sm:w-[380px] rounded-lg border bg-card shadow-float p-4">
+    <div className="fixed z-40 bottom-[calc(var(--tabs-h)+12px)] lg:bottom-6 inset-x-3 sm:inset-x-auto sm:left-6 sm:w-[380px] rounded-lg border bg-card shadow-float p-4">
       <p className="font-medium">ההעלאה הקודמת לא הסתיימה</p>
       <p className="text-sm text-muted-foreground mt-1">
         {pending.files.length} קבצים לא עלו. בחרו אותם שוב מהגלריה, ומה שכבר עלה ידולג אוטומטית.

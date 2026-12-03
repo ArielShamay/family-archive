@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Camera, ImagePlus, MapPin, Plus } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { addFiles } from "@/lib/uploadQueue";
+import { requestPermission } from "@/lib/permissionGate";
 import { reversePlaceClient } from "@/lib/photon";
 import { ACCURACY_WARNING_METERS, coordinatesLabel, formatAccuracy, metersBetween } from "@/lib/geolocation";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -146,7 +147,7 @@ export default function CaptureHereSheet({ open, onOpenChange, point, initialAlb
           <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFiles} />
           <input ref={gallery} type="file" accept="image/*" multiple className="hidden" onChange={onFiles} />
           <div className="flex flex-col gap-2">
-            <Button onClick={() => camera.current?.click()} disabled={!albumId} className="h-12 rounded-md text-[17px] [&_svg]:size-5">
+            <Button onClick={async () => { if (await requestPermission("camera")) camera.current?.click(); }} disabled={!albumId} className="h-12 rounded-md text-[17px] [&_svg]:size-5">
               <Camera />
               צלם עכשיו
             </Button>

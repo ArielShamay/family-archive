@@ -3,8 +3,13 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
+import { useBackClose } from "@/lib/backClose"
 
-const AlertDialog = AlertDialogPrimitive.Root
+// A confirmation is a place you can back out of: the system back button closes it first.
+const AlertDialog = ({ open, onOpenChange, ...props }) => {
+  useBackClose(!!open, () => onOpenChange?.(false));
+  return <AlertDialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props} />;
+};
 
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger
 

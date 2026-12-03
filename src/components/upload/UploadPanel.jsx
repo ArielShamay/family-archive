@@ -53,7 +53,7 @@ export default function UploadPanel() {
       <button
         type="button"
         onClick={() => setMinimized(false)}
-        className="glass fixed bottom-24 left-4 z-40 flex h-12 items-center gap-2 rounded-full px-4 font-medium shadow-glass lg:bottom-6 lg:left-6"
+        className="glass fixed bottom-[calc(var(--tabs-h)+12px)] left-4 z-40 flex h-12 items-center gap-2 rounded-full px-4 font-medium shadow-glass lg:bottom-6 lg:left-6"
       >
         <Upload className="h-5 w-5 text-coral" />
         {finished} מתוך {tasks.length}
@@ -64,7 +64,7 @@ export default function UploadPanel() {
   const shown = [...failed, ...tasks.filter((t) => t.status !== "failed")].slice(0, 300);
 
   return (
-    <div className="glass fixed inset-x-3 bottom-24 z-40 rounded-3xl p-4 shadow-glass sm:inset-x-auto sm:left-6 sm:w-[400px] lg:bottom-6">
+    <div className="glass fixed inset-x-3 bottom-[calc(var(--tabs-h)+12px)] z-40 rounded-3xl p-4 shadow-glass sm:inset-x-auto sm:left-6 sm:w-[400px] lg:bottom-6">
       <div className="flex items-center gap-2">
         <h2 className="flex-1 font-display text-[19px] font-semibold">
           {s.active ? "מעלה תמונות" : complete ? "יש! הזיכרונות נוספו" : "ההעלאה הסתיימה"}

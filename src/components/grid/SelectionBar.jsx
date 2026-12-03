@@ -8,7 +8,7 @@ export default function SelectionBar({ count, onAction, onClear }) {
     { id: "delete", icon: Trash2, label: "מחק", danger: true },
   ];
   return (
-    <div className="fixed z-40 inset-x-2 bottom-20 lg:bottom-6 lg:right-[264px] lg:left-6 mx-auto max-w-3xl rounded-lg border bg-card shadow-float p-2">
+    <div className="fixed z-40 inset-x-2 bottom-[calc(var(--tabs-h)+12px)] lg:bottom-6 lg:right-[264px] lg:left-6 mx-auto max-w-3xl rounded-lg border bg-card shadow-float p-2">
       <div className="flex items-center gap-1">
         <button type="button" onClick={onClear} className="h-14 px-3 flex items-center gap-2 rounded-md hover:bg-secondary font-medium shrink-0">
           <X className="h-5 w-5" />

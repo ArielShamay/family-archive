@@ -92,6 +92,7 @@ function SettingsPage() {
         <div className="mt-3 flex flex-wrap gap-3 text-[15px]">
           <Link to="/privacy" className="text-primary hover:underline">מדיניות פרטיות</Link>
           <Link to="/terms" className="text-primary hover:underline">תנאי שימוש</Link>
+          <Link to="/support" className="text-primary hover:underline">תמיכה</Link>
         </div>
       </section>
     </div>

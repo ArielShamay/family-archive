@@ -36,7 +36,9 @@
     --chart-4: 140 60% 45%;
     --chart-5: 280 70% 60%;
     --radius: 12px;
-    --tabs-h: 84px;                   /* mobile tab bar height + its bottom offset */
+    /* The mobile tab bar's real height, home indicator included: everything that floats
+       above it is positioned with var(--tabs-h), never with a fixed offset. */
+    --tabs-h: calc(56px + env(safe-area-inset-bottom));
 
     /* summer backdrop — one palette for sky, sun, sea, hills and memories */
     --sky-top: #D8EEF8;

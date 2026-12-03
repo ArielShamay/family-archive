@@ -21,7 +21,7 @@ export default function OfflineBanner() {
   return (
     <div
       role="status"
-      className="fixed inset-x-0 bottom-16 z-40 mx-auto flex w-[calc(100%-2rem)] max-w-md items-center gap-2 rounded-md bg-foreground px-4 py-3 text-background shadow-float lg:bottom-6"
+      className="fixed inset-x-0 bottom-[calc(var(--tabs-h)+8px)] z-40 mx-auto flex w-[calc(100%-2rem)] max-w-md items-center gap-2 rounded-md bg-foreground px-4 py-3 text-background shadow-float lg:bottom-6"
     >
       <WifiOff className="h-5 w-5 shrink-0" />
       <p className="text-[15px] leading-snug">אין חיבור - ההעלאה תמשיך כשהחיבור יחזור</p>

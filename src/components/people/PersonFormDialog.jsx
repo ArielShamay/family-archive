@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { savePerson } from "@/lib/people-fns";
+import { optimistic, optimistically } from "@/lib/optimistic";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +13,7 @@ import { Button } from "@/components/ui/button";
 export default function PersonFormDialog({ open, onOpenChange, person, initialName = "", onSaved }) {
   const [form, setForm] = useState({});
   const [busy, setBusy] = useState(false);
+  const qc = useQueryClient();
 
   useEffect(() => {
     if (!open) return;
@@ -47,12 +50,23 @@ export default function PersonFormDialog({ open, onOpenChange, person, initialNa
         death_date: form.death_date || undefined,
         bio: form.bio?.trim() || undefined,
       };
-      const saved = await savePerson({ data: payload });
+      // The tree shows the new name before the server answers, and reverts if it refuses.
+      const preview = { id: person?.id || `temp-${Date.now()}`, name: `${payload.first_name} ${payload.last_name || ""}`.trim(), ...payload };
+      const saved = await optimistically(
+        qc,
+        [["people"], ["tree"]],
+        () =>
+          person
+            ? optimistic.patch(qc, [["people"], ["tree"]], person.id, preview)
+            : optimistic.add(qc, [["people"], ["tree"]], preview),
+        () => savePerson({ data: payload }),
+        "לא הצלחתי לשמור את הפרטים, השינוי בוטל",
+      );
       toast(person ? "הפרטים נשמרו" : "האדם נוסף לעץ");
       onOpenChange(false);
       onSaved?.(saved);
     } catch {
-      toast.error("לא הצלחתי לשמור");
+      // The optimistic helper already put the old data back and said so.
     } finally {
       setBusy(false);
     }

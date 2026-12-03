@@ -1,7 +1,7 @@
 import { Lock, LogIn, Mail } from "lucide-react";
 import { useState } from "react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
-import { AuthError, AuthLink, GoogleButton, OrDivider, SubmitButton } from "@/components/auth/parts";
+import { AppleButton, AuthError, AuthLink, GoogleButton, LegalLinks, OrDivider, SubmitButton } from "@/components/auth/parts";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MfaFlow } from "@/components/auth/MfaFlow";
@@ -43,6 +43,7 @@ export function LoginPage() {
   return (
     <AuthLayout icon={LogIn} title="הארכיון המשפחתי" subtitle="כניסה לארכיון התמונות של המשפחה">
       <GoogleButton returnTo={returnTo} onError={setError} />
+      <AppleButton returnTo={returnTo} onError={setError} />
       <OrDivider />
       <AuthError>{error}</AuthError>
       <form onSubmit={submit} className="space-y-4">
@@ -75,6 +76,7 @@ export function LoginPage() {
           יצירת חשבון
         </AuthLink>
       </p>
+      <LegalLinks />
     </AuthLayout>
   );
 }

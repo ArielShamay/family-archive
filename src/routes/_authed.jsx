@@ -9,6 +9,7 @@ import { useAvatarUrl } from "@/lib/queries";
 import AppShell from "@/components/layout/AppShell";
 import UploadPanel from "@/components/upload/UploadPanel";
 import OfflineBanner from "@/components/common/OfflineBanner";
+import PermissionPrompt from "@/components/common/PermissionPrompt";
 import WelcomeFlow from "@/components/onboarding/WelcomeFlow";
 import { VisibilityInfoProvider } from "@/components/sharing/VisibilityInfo";
 
@@ -58,6 +59,8 @@ function AuthedLayout() {
       </AppShell>
       <UploadPanel />
       <OfflineBanner />
+      {/* Explains the camera and location permissions before the system asks. */}
+      <PermissionPrompt />
       {me && !me.onboarded && <WelcomeFlow user={me} onDone={() => auth.refresh()} />}
     </VisibilityInfoProvider>
   );

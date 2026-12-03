@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, MapPin } from "lucide-react";
 import { addFiles } from "@/lib/uploadQueue";
 import { getPosition, hasGeolocation } from "@/lib/geolocation";
+import { requestPermission } from "@/lib/permissionGate";
 import { reversePlaceClient } from "@/lib/photon";
 import { VIS_LABEL } from "@/lib/format";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -35,6 +36,7 @@ export default function UploadStartSheet({ open, onOpenChange, album }) {
   // "מהמיקום שלי": one fix, from this click only.
   const locate = async () => {
     setLocError(null);
+    if (!(await requestPermission("location"))) return;
     setLocating(true);
     try {
       const position = await getPosition();
@@ -84,7 +86,7 @@ export default function UploadStartSheet({ open, onOpenChange, album }) {
           <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFiles} />
           <input ref={gallery} type="file" multiple accept="image/*,video/*" className="hidden" onChange={onFiles} />
           <div className="flex flex-col gap-2">
-            <Button onClick={() => camera.current?.click()} className="h-14 rounded-md text-[17px] [&_svg]:size-6">
+            <Button onClick={async () => { if (await requestPermission("camera")) camera.current?.click(); }} className="h-14 rounded-md text-[17px] [&_svg]:size-6">
               <Camera />
               צלם עכשיו
             </Button>

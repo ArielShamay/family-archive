@@ -138,7 +138,7 @@ function AlbumsHome() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom)+16px)] left-4 z-30 flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-[17px] font-semibold text-primary-foreground shadow-lg lg:hidden"
+          className="fixed bottom-[calc(var(--tabs-h)+16px)] left-4 z-30 flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-[17px] font-semibold text-primary-foreground shadow-lg lg:hidden"
         >
           <Plus className="h-6 w-6" />אלבום חדש
         </button>

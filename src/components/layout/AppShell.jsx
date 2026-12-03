@@ -6,6 +6,7 @@ import BottomTabs from "@/components/layout/BottomTabs";
 import MobileTopBar from "@/components/layout/MobileTopBar";
 import AppBackground from "@/components/summer/AppBackground";
 import PullToRefresh from "@/components/common/PullToRefresh";
+import { TabHistoryProvider } from "@/components/layout/TabHistory";
 import { DUR } from "@/lib/summer";
 
 // Canvases own their gestures: no pull-to-refresh over the map or the family tree.
@@ -28,11 +29,13 @@ export default function AppShell({ user, children }) {
   const direction = last.current.direction;
 
   return (
+    // Each tab keeps its own trail and scroll position (see TabHistory).
+    <TabHistoryProvider>
     <div className="relative min-h-screen">
       <AppBackground />
       <NavRail user={user} />
       {/* Page bottom padding always clears the tab bar plus the safe-area inset. */}
-      <div className="relative pb-[calc(var(--tabs-h)+env(safe-area-inset-bottom)+28px)] lg:pb-10 lg:pr-[248px]">
+      <div className="relative pb-[calc(var(--tabs-h)+28px)] lg:pb-10 lg:pr-[248px]">
         <MobileTopBar user={user} />
         <main className="mx-auto w-full max-w-[1400px] px-4 lg:px-8">
           <PullToRefresh enabled={!NO_PULL.has(pathname)}>
@@ -52,5 +55,6 @@ export default function AppShell({ user, children }) {
       </div>
       <BottomTabs />
     </div>
+    </TabHistoryProvider>
   );
 }

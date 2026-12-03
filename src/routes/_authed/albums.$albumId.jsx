@@ -88,10 +88,16 @@ function AlbumPage() {
     if (type === "delete") {
       const list = editable(items);
       if (!list.length) return;
+      // The photos leave the grid immediately; a refused delete reloads the real list.
       ms.removeLocal(list.map((m) => m.id));
       setSelected(new Map());
-      await softDelete(list, { onUndone: afterChange });
-      afterChange();
+      try {
+        await softDelete(list, { onUndone: afterChange });
+      } catch {
+        toast.error("המחיקה נכשלה, התמונות חזרו");
+      } finally {
+        afterChange();
+      }
     } else setDialog({ type, items });
   }
 
@@ -206,7 +212,7 @@ function AlbumPage() {
         <button
           type="button"
           onClick={() => setDialog({ type: "upload" })}
-          className="lg:hidden fixed z-30 bottom-20 left-4 h-14 px-5 rounded-full bg-primary text-primary-foreground shadow-float flex items-center gap-2 font-medium text-[17px]"
+          className="lg:hidden fixed z-30 bottom-[calc(var(--tabs-h)+12px)] left-4 h-14 px-5 rounded-full bg-primary text-primary-foreground shadow-float flex items-center gap-2 font-medium text-[17px]"
         >
           <ImagePlus className="h-6 w-6" />הוספת תמונות
         </button>

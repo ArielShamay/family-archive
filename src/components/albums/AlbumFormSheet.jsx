@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { recomputeVisibility } from "@/lib/server-fns";
+import { optimistic, rollback, snapshot } from "@/lib/optimistic";
 import { TYPE_LABEL } from "@/lib/format";
 import VisibilityPicker from "@/components/albums/VisibilityPicker";
 import PlacePicker from "@/components/places/PlacePicker";
@@ -54,11 +55,18 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent, init
         allowed_emails: f.visibility === "selected" ? f.allowed_emails : [],
         allowed_circle_ids: f.visibility === "selected" ? f.allowed_circle_ids : [],
       };
+      // The grid and the map show the change at once; a refused write puts them back.
+      const prefixes = [["albums"], ["map"]];
+      const before = snapshot(qc, prefixes);
       if (album) {
         if (f.date_start !== (album.date_start || "") || f.date_end !== (album.date_end || "")) {
           Object.assign(payload, { date_start: f.date_start || null, date_end: f.date_end || null, dates_manual: true });
         }
-        await base44.entities.Album.update(album.id, payload);
+        optimistic.patch(qc, prefixes, album.id, payload);
+        await base44.entities.Album.update(album.id, payload).catch((error) => {
+          rollback(qc, before);
+          throw error;
+        });
         const sharingChanged =
           album.visibility !== payload.visibility ||
           (album.allowed_emails || []).join() !== payload.allowed_emails.join() ||
@@ -66,19 +74,25 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent, init
         if (sharingChanged) await recomputeVisibility({ data: { albumId: album.id } });
         toast("האלבום עודכן");
       } else {
-        const created = await base44.entities.Album.create({ ...payload, parent_album_id: parent?.id || null });
+        const draft = { ...payload, parent_album_id: parent?.id || null, id: `temp-${Date.now()}`, photo_count: 0 };
+        optimistic.add(qc, prefixes, draft);
+        const created = await base44.entities.Album.create({ ...payload, parent_album_id: parent?.id || null }).catch((error) => {
+          rollback(qc, before);
+          throw error;
+        });
         await recomputeVisibility({ data: { albumId: created.id } });
         toast(`האלבום "${created.name}" נוצר`);
         // A form opened from the map stays on the map: the new pin appears right there.
         if (onCreated) onCreated(created);
         else navigate({ to: "/albums/$albumId", params: { albumId: created.id } });
       }
-      qc.invalidateQueries({ queryKey: ["albums"] });
-      qc.invalidateQueries({ queryKey: ["map"] });
       onOpenChange(false);
     } catch (err) {
       toast.error(err?.status === 403 ? "אין לך הרשאה ליצור או לערוך אלבומים" : "השמירה נכשלה, נסו שוב");
     } finally {
+      // Whatever happened, the screen now shows the server's truth.
+      qc.invalidateQueries({ queryKey: ["albums"] });
+      qc.invalidateQueries({ queryKey: ["map"] });
       setBusy(false);
     }
   }

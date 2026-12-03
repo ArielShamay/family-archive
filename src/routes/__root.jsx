@@ -16,7 +16,9 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      // viewport-fit=cover: the app paints behind the notch and the home indicator, and the
+      // floating pieces keep clear of it with env(safe-area-inset-*).
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "הארכיון המשפחתי" },
       { name: "description", content: "ארכיון התמונות הפרטי של המשפחה" },
       { name: "theme-color", content: "#D8EEF8" },
@@ -42,7 +44,8 @@ function RootComponent() {
           {/* One fixed layer behind every screen, auth pages included. */}
           <SummerBackdrop />
           <Outlet />
-          <Toaster position="bottom-center" dir="rtl" offset={88} />
+          {/* Above the tab bar and clear of the home indicator. */}
+          <Toaster position="bottom-center" dir="rtl" offset="calc(var(--tabs-h) + 12px)" mobileOffset="calc(var(--tabs-h) + 12px)" />
         </MotionConfig>
       </ThemeProvider>
     </AuthProvider>

@@ -5,8 +5,13 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useBackClose } from "@/lib/backClose"
 
-const Dialog = DialogPrimitive.Root
+// A dialog is a place you can back out of: the system back button closes it first.
+const Dialog = ({ open, onOpenChange, ...props }) => {
+  useBackClose(!!open, () => onOpenChange?.(false));
+  return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props} />;
+};
 
 const DialogTrigger = DialogPrimitive.Trigger
 

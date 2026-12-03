@@ -5,6 +5,7 @@ import { Camera, Globe2, Loader2, MapPin, Map as MapIcon, X } from "lucide-react
 import { getMapAlbums } from "@/lib/server-fns";
 import { ISRAEL_VIEW, WORLD_VIEW } from "@/lib/mapConfig";
 import { getPosition, hasGeolocation } from "@/lib/geolocation";
+import { requestPermission } from "@/lib/permissionGate";
 import { reversePlaceClient } from "@/lib/photon";
 import MapSearchBox from "@/components/map/MapSearchBox";
 import AlbumMapSheet from "@/components/map/AlbumMapSheet";
@@ -155,9 +156,10 @@ function MapPage() {
     };
   }, [spot]);
 
-  // "צלם כאן": a single device fix, only from this click.
+  // "צלם כאן": a single device fix, only from this click, and only after the short explanation.
   const captureHere = async () => {
     setLocError(null);
+    if (!(await requestPermission("location"))) return;
     setLocating(true);
     try {
       const position = await getPosition();
@@ -184,7 +186,7 @@ function MapPage() {
       </div>
 
       {/* Mobile: the map fills every pixel between the navigation bar and the tab bar, like Apple Maps. */}
-      <div className="map-shell fixed inset-x-0 bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom))] top-[calc(env(safe-area-inset-top)+48px)] z-0 overflow-hidden border-y border-border/60 bg-[var(--map-land)] lg:relative lg:h-[calc(100vh-250px)] lg:rounded-2xl lg:border">
+      <div className="map-shell fixed inset-x-0 bottom-[var(--tabs-h)] top-[calc(env(safe-area-inset-top)+48px)] z-0 overflow-hidden border-y border-border/60 bg-[var(--map-land)] lg:relative lg:h-[calc(100vh-250px)] lg:rounded-2xl lg:border">
         <ClientOnly fallback={<div className="h-full w-full bg-[var(--map-land)]" />}>
           <Suspense fallback={<div className="h-full w-full bg-[var(--map-land)]" />}>
             <AlbumMap

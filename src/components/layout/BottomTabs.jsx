@@ -1,10 +1,12 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { NAV_ITEMS } from "@/components/layout/NavRail";
+import { useTabHistory } from "@/components/layout/TabHistory";
 import { haptic } from "@/lib/summer";
 
 /** iOS tab bar: full-width material, one tint color for the current tab, gray for the rest. */
 export default function BottomTabs() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { onTabPress } = useTabHistory();
   const active = (item) => (item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`));
 
   return (
@@ -21,7 +23,11 @@ export default function BottomTabs() {
               to={item.to}
               activeOptions={{ exact: item.exact }}
               aria-current={on ? "page" : undefined}
-              onClick={() => haptic(8)}
+              onClick={(event) => {
+                haptic(8);
+                // Back to where this tab was, or to its root when it is already showing.
+                onTabPress(item, event);
+              }}
               aria-label={item.label}
               className="flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1"
             >
