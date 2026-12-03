@@ -1,8 +1,7 @@
 import { motion } from "framer-motion";
-import { SPRING_BOUNCY } from "@/lib/summer";
 import { cn } from "@/lib/utils";
 
-/** Big display type that settles in word by word. */
+/** Display type that settles in word by word — a short, calm fade and rise. */
 export default function KineticTitle({ text, className, as = "h1", delay = 0 }) {
   const Tag = as;
   const words = String(text).split(" ").filter(Boolean);
@@ -15,9 +14,9 @@ export default function KineticTitle({ text, className, as = "h1", delay = 0 }) 
           <span key={`${word}-${i}`} className="inline-block overflow-hidden align-bottom">
             <motion.span
               className="inline-block"
-              initial={{ y: "0.85em", opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ ...SPRING_BOUNCY, delay: delay + i * 0.055 }}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: [0.25, 0.1, 0.25, 1], delay: delay + i * 0.04 }}
             >
               {word}
               {i < words.length - 1 ? "\u00A0" : ""}

@@ -11,9 +11,7 @@ import ArchiveTimeline from "@/components/timeline/ArchiveTimeline";
 import OnThisDayCard from "@/components/timeline/OnThisDayCard";
 import EmptyArchive from "@/components/home/EmptyArchive";
 import PeopleTile from "@/components/home/PeopleTile";
-import SkyHeader from "@/components/summer/SkyHeader";
 import KineticTitle from "@/components/summer/KineticTitle";
-import WaveDivider from "@/components/summer/WaveDivider";
 import { Image } from "@/components/ui/image";
 import { SCENES } from "@/lib/scenery";
 import { firstNameOf, greetingFor, useTimeOfDay } from "@/lib/summer";
@@ -41,24 +39,24 @@ function AlbumsHome() {
   const tod = useTimeOfDay();
 
   return (
-    <div className="pb-10 pt-3">
-      <SkyHeader tod={tod}>
-        <p className="text-[13px] font-medium uppercase tracking-wide opacity-70">הקיץ של המשפחה</p>
+    <div className="pb-10 pt-2">
+      <header className="pb-5 pt-2">
+        <p className="text-[13px] font-medium uppercase tracking-[0.04em] text-muted-foreground">הקיץ של המשפחה</p>
         <KineticTitle
           text={greetingFor(firstNameOf(user), tod)}
-          className="mt-1 text-[30px] leading-tight md:text-[44px]"
+          className="mt-1 text-[34px] font-bold leading-[1.1] tracking-[-0.02em] md:text-[44px]"
         />
-        <p className="mt-2 max-w-md text-[15px] opacity-85">
+        <p className="mt-1.5 max-w-md text-[15px] text-muted-foreground">
           כל הזיכרונות שלנו, עם הים, השמש והסיפורים שמאחוריהם.
         </p>
-      </SkyHeader>
+      </header>
 
-      <div className="mt-4 grid gap-3 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <OnThisDayCard />
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-          <Link to="/map" className="group relative overflow-hidden rounded-3xl border border-border/60 shadow-polaroid">
+          <Link to="/map" className="group relative overflow-hidden rounded-2xl border border-border/60">
             <Image src={SCENES.galilee} alt="" fittingType="fill" className="absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-105" />
             <div className="relative flex min-h-[104px] flex-col justify-end bg-gradient-to-t from-black/60 via-black/20 to-transparent p-4 text-white">
               <MapPin className="mb-1 h-5 w-5" />
@@ -70,10 +68,10 @@ function AlbumsHome() {
         </div>
       </div>
 
-      <WaveDivider className="my-5" />
+      <div className="h-6" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="glass inline-flex rounded-full p-1" role="tablist" aria-label="תצוגת הארכיון">
+        <div className="inline-flex rounded-[10px] bg-secondary p-0.5" role="tablist" aria-label="תצוגת הארכיון">
           {VIEWS.map((v) => (
             <button
               key={v.key}
@@ -81,12 +79,12 @@ function AlbumsHome() {
               role="tab"
               aria-selected={view === v.key}
               onClick={() => setView(v.key)}
-              className="relative h-10 rounded-full px-5 text-[15px] font-medium"
+              className="relative h-10 min-w-[88px] rounded-[8px] px-4 text-[13px] font-semibold"
             >
               {view === v.key && (
-                <motion.span layoutId="home-tab" className="absolute inset-0 rounded-full bg-golden-hour shadow-sun" transition={{ type: "spring", stiffness: 320, damping: 22 }} />
+                <motion.span layoutId="home-tab" className="absolute inset-0 rounded-[8px] bg-card shadow-sm" transition={{ type: "spring", stiffness: 400, damping: 34 }} />
               )}
-              <span className={`relative ${view === v.key ? "text-ink" : "text-muted-foreground"}`}>{v.label}</span>
+              <span className={`relative ${view === v.key ? "text-foreground" : "text-muted-foreground"}`}>{v.label}</span>
             </button>
           ))}
         </div>
@@ -94,7 +92,7 @@ function AlbumsHome() {
         <div className="flex items-center gap-2">
           {view === "albums" && (
             <Select value={sort} onValueChange={setSort} dir="rtl">
-              <SelectTrigger className="h-11 w-auto min-w-44 rounded-full border-border/70 bg-card text-[15px]" aria-label="מיון">
+              <SelectTrigger className="h-10 w-auto min-w-40 rounded-[10px] border-0 bg-secondary text-[15px] font-medium" aria-label="מיון">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -105,7 +103,7 @@ function AlbumsHome() {
             </Select>
           )}
           {canAdd && view === "albums" && (
-            <Button onClick={() => setOpen(true)} className="hidden h-11 rounded-full px-5 text-[15px] [&_svg]:size-5 lg:inline-flex">
+            <Button onClick={() => setOpen(true)} className="hidden h-10 rounded-[10px] px-4 text-[15px] [&_svg]:size-[18px] lg:inline-flex">
               <Plus />אלבום חדש
             </Button>
           )}
@@ -120,13 +118,13 @@ function AlbumsHome() {
         ) : !data.length ? (
           <EmptyArchive canAdd={canAdd} onAdd={() => setOpen(true)} />
         ) : (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
             {data.map((a, i) => (
               <motion.div
                 key={a.id}
-                initial={{ opacity: 0, y: 16 }}
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(i, 12) * 0.04, duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ delay: Math.min(i, 12) * 0.03, duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
               >
                 <AlbumCard album={a} meta={meta?.[a.id]} />
               </motion.div>
@@ -140,7 +138,7 @@ function AlbumsHome() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom)+16px)] left-4 z-30 flex h-14 items-center gap-2 rounded-full bg-golden-hour px-5 text-[17px] font-semibold text-ink shadow-sun lg:hidden"
+          className="fixed bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom)+16px)] left-4 z-30 flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-[17px] font-semibold text-primary-foreground shadow-lg lg:hidden"
         >
           <Plus className="h-6 w-6" />אלבום חדש
         </button>

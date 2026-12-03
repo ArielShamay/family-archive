@@ -25,7 +25,7 @@ export default function PeopleTile() {
   return (
     <Link
       to="/tree"
-      className="group relative flex min-h-[104px] flex-col justify-end overflow-hidden rounded-3xl border border-border/60 shadow-polaroid"
+      className="group relative flex min-h-[104px] flex-col justify-end overflow-hidden rounded-2xl border border-border/60"
     >
       <Image
         src={SCENES.beach}

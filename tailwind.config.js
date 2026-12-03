@@ -11,16 +11,16 @@ export default {
 				lg: 'var(--radius)',
 				md: '10px',
 				sm: '6px',
-				xl: '16px',
-				'2xl': '22px',
-				'3xl': '28px'
+				xl: '14px',
+				'2xl': '18px',
+				'3xl': '22px'
 			},
 			boxShadow: {
-				float: '0 4px 12px rgba(42,31,23,0.08)',
-				polaroid: '0 14px 34px -16px rgba(242,84,107,0.32), 0 2px 8px rgba(42,31,23,0.06)',
-				sun: '0 14px 34px -12px rgba(255,154,107,0.6)',
-				sea: '0 14px 34px -14px rgba(19,168,184,0.5)',
-				glass: '0 22px 55px -26px rgba(42,31,23,0.4)'
+				float: '0 1px 2px rgba(0,0,0,0.06)',
+				polaroid: '0 1px 3px rgba(0,0,0,0.08)',
+				sun: '0 1px 2px rgba(0,0,0,0.06)',
+				sea: '0 1px 2px rgba(0,0,0,0.06)',
+				glass: '0 1px 2px rgba(0,0,0,0.06)'
 			},
 			colors: {
 				background: 'hsl(var(--background))',

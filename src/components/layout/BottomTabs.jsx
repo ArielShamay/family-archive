@@ -1,18 +1,18 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { motion } from "framer-motion";
 import { NAV_ITEMS } from "@/components/layout/NavRail";
 import { haptic } from "@/lib/summer";
 
-// No overshoot: the blob stays inside the glass pill while it morphs between tabs.
-const TAB_SPRING = { type: "spring", stiffness: 460, damping: 36, mass: 0.7 };
-
+/** iOS tab bar: full-width material, one tint color for the current tab, gray for the rest. */
 export default function BottomTabs() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const active = (item) => (item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`));
 
   return (
-    <nav className="fixed inset-x-3 bottom-3 z-40 lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <div className="glass relative flex items-center gap-1 overflow-hidden rounded-full p-1.5 shadow-glass">
+    <nav
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/85 backdrop-blur-xl lg:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+    >
+      <div className="flex items-stretch justify-around px-1 pt-1.5 pb-1">
         {NAV_ITEMS.map((item) => {
           const on = active(item);
           return (
@@ -23,23 +23,15 @@ export default function BottomTabs() {
               aria-current={on ? "page" : undefined}
               onClick={() => haptic(8)}
               aria-label={item.label}
-              className="relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[11px] font-medium"
+              className="flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1"
             >
-              {on && (
-                <motion.span
-                  layoutId="tab-blob"
-                  className="absolute inset-0 rounded-full bg-golden-hour shadow-sun"
-                  transition={TAB_SPRING}
-                />
-              )}
-              <motion.span
-                className="relative"
-                animate={{ scale: on ? 1.1 : 1 }}
-                transition={TAB_SPRING}
-              >
-                <item.icon className={on ? "h-6 w-6 text-ink" : "h-6 w-6 text-muted-foreground"} strokeWidth={on ? 2.4 : 2} />
-              </motion.span>
-              <span className={`relative ${on ? "text-ink" : "text-muted-foreground"}`}>{item.label}</span>
+              <item.icon
+                className={on ? "h-[25px] w-[25px] text-primary" : "h-[25px] w-[25px] text-muted-foreground"}
+                strokeWidth={on ? 2.2 : 1.8}
+              />
+              <span className={on ? "text-[10px] font-medium text-primary" : "text-[10px] font-medium text-muted-foreground"}>
+                {item.label}
+              </span>
             </Link>
           );
         })}

@@ -18,21 +18,13 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "הארכיון המשפחתי" },
       { name: "description", content: "ארכיון התמונות הפרטי של המשפחה" },
-      { name: "theme-color", content: "#FFF8EE" },
+      { name: "theme-color", content: "#F6F6F9" },
       // A Referer is required by the OpenStreetMap tile policy: never strip it.
       { name: "referrer", content: "strict-origin-when-cross-origin" },
     ],
     // No icon link: the platform adds the app's logo when serving.
-    links: [
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Amatic+SC:wght@700&family=Rubik:wght@400;500;600;700&display=swap",
-      },
-      { rel: "stylesheet", href: appCss },
-    ],
+    // System fonts only: no web font download, so text renders instantly and natively.
+    links: [{ rel: "stylesheet", href: appCss }],
   }),
   errorComponent: DefaultCatchBoundary,
   notFoundComponent: () => <NotFound />,
