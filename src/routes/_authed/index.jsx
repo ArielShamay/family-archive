@@ -41,7 +41,7 @@ function AlbumsHome() {
   return (
     <div className="pb-10 pt-2">
       <header className="pb-5 pt-2">
-        <p className="text-[13px] font-medium uppercase tracking-[0.04em] text-muted-foreground">הקיץ של המשפחה</p>
+
         <KineticTitle
           text={greetingFor(firstNameOf(user), tod)}
           className="mt-1 text-[34px] font-bold leading-[1.1] tracking-[-0.02em] md:text-[44px]"
