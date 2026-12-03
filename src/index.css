@@ -44,6 +44,7 @@
     --sky-bottom: #FBE9CC;
     --sun-glow: 255 210 122;
     --sea-band: #BFE3EE;
+    --map-land: #E9DCC3;              /* the vector style's land, shown while the first tiles arrive */
     --hill-1: #CFE6C4;
     --hill-2: #B5D7A5;
     --memory-warm: #F3D3B8;
@@ -373,7 +374,7 @@
 /* The land, water and roads are coloured in the vector style itself, so nothing is tinted here. */
 .maplibregl-map {
   font-family: var(--font-body);
-  background-color: var(--sea-band);
+  background-color: var(--map-land);
 }
 .maplibregl-canvas { outline: none; }
 /* The credit stays small and quiet, and is always reachable. */

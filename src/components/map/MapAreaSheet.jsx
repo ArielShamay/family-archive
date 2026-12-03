@@ -42,8 +42,7 @@ export default function MapAreaSheet({ albums, onPick, onClose }) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-medium leading-tight">{album.name}</span>
                 <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">
-                  {album.place_name || "ללא שם מקום"}
-                  {album.count ? ` · ${album.count} תמונות` : ""}
+                  {[album.place_name, album.count ? `${album.count} תמונות` : null].filter(Boolean).join(" · ") || "אלבום"}
                 </span>
               </span>
             </button>

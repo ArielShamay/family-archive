@@ -38,8 +38,8 @@ export default function AlbumMap({ albums, selectedId, view, onSelect, onCluster
   const map = useRef(null);
   const ready = useRef(false);
   const appliedView = useRef(null);
-  const latest = useRef({ albums, onSelect, onCluster, onMoveEnd });
-  latest.current = { albums, onSelect, onCluster, onMoveEnd };
+  const latest = useRef({ albums, selectedId, searchedPlace, onSelect, onCluster, onMoveEnd });
+  latest.current = { albums, selectedId, searchedPlace, onSelect, onCluster, onMoveEnd };
 
   // Create the map once. Re-renders never touch it; unmount removes it.
   useEffect(() => {
@@ -133,7 +133,6 @@ export default function AlbumMap({ albums, selectedId, view, onSelect, onCluster
           "text-anchor": "bottom",
           "text-offset": [0, -0.9],
           "text-max-width": 8,
-          "text-optional": true,
         },
         paint: { "text-color": "#2A1F17", "text-halo-color": "rgba(255,255,255,0.92)", "text-halo-width": 1.6 },
       });
@@ -204,6 +203,18 @@ export default function AlbumMap({ albums, selectedId, view, onSelect, onCluster
       };
       instance.on("moveend", reportCenter);
       reportCenter();
+
+      // A selection or a searched place set while the style was still loading.
+      const current = latest.current;
+      const album = (current.albums || []).find((a) => a.id === current.selectedId);
+      instance.getSource("album-selected")?.setData(album ? onePoint(album.lat, album.lng) : EMPTY);
+      instance
+        .getSource("album-place")
+        ?.setData(
+          current.searchedPlace
+            ? onePoint(current.searchedPlace.lat, current.searchedPlace.lng, { name: current.searchedPlace.name || "" })
+            : EMPTY,
+        );
 
       ready.current = true;
     });

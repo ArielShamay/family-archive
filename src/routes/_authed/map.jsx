@@ -87,9 +87,9 @@ function MapPage() {
       </div>
 
       {/* Mobile: the map fills every pixel between the navigation bar and the tab bar, like Apple Maps. */}
-      <div className="fixed inset-x-0 bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom))] top-[calc(env(safe-area-inset-top)+48px)] z-0 overflow-hidden border-y border-border/60 bg-secondary lg:static lg:h-[calc(100vh-250px)] lg:rounded-2xl lg:border">
-        <ClientOnly fallback={<div className="material h-full w-full" />}>
-          <Suspense fallback={<div className="material h-full w-full" />}>
+      <div className="fixed inset-x-0 bottom-[calc(var(--tabs-h)+env(safe-area-inset-bottom))] top-[calc(env(safe-area-inset-top)+48px)] z-0 overflow-hidden border-y border-border/60 bg-[var(--map-land)] lg:static lg:h-[calc(100vh-250px)] lg:rounded-2xl lg:border">
+        <ClientOnly fallback={<div className="h-full w-full bg-[var(--map-land)]" />}>
+          <Suspense fallback={<div className="h-full w-full bg-[var(--map-land)]" />}>
             <AlbumMap
               albums={albums}
               selectedId={selectedId}
@@ -106,7 +106,7 @@ function MapPage() {
           <MapSearchBox centerRef={centerRef} onPickAlbum={focusAlbum} onPickPlace={focusPlace} />
         </div>
 
-        <div className="absolute end-3 top-[70px] z-20 flex gap-2 lg:top-3">
+        <div className="absolute start-3 top-[70px] z-20 flex gap-2 lg:top-3">
           <button type="button" className={quickBtn} onClick={() => overview(ISRAEL_VIEW)}>
             <MapPin className="h-4 w-4 text-primary" />
             ישראל
