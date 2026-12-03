@@ -64,7 +64,7 @@ async function acquireWakeLock() {
   }
 }
 
-export function addFiles(fileList, { albumId, privateOnly }) {
+export function addFiles(fileList, { albumId, privateOnly, geo = null }) {
   const fresh = !state.active;
   if (fresh) sessionHashes.clear();
   const tasks = [...fileList].map((f) => {
@@ -73,7 +73,7 @@ export function addFiles(fileList, { albumId, privateOnly }) {
     const isVideo = f.type.startsWith("video/");
     const tooLarge = f.size > (isVideo ? MAX_VIDEO : MAX_IMAGE);
     return {
-      id, name: f.name, size: f.size, isVideo, albumId, privateOnly, tries: 0,
+      id, name: f.name, size: f.size, isVideo, albumId, privateOnly, geo, tries: 0,
       status: tooLarge ? "too_large" : "waiting",
       error: tooLarge ? (isVideo ? "הסרטון גדול מ-100MB, המגבלה של המערכת" : "התמונה גדולה מ-50MB, המגבלה של המערכת") : null,
     };
@@ -157,6 +157,24 @@ async function prepare(file, t) {
   return meta;
 }
 
+// A photo carries one place: the camera's own EXIF position when it has one, otherwise the
+// place the person confirmed in the "צלם כאן" sheet.
+function locationFields(meta, geo) {
+  if (meta.gps_lat != null && meta.gps_lng != null) {
+    return { lat: meta.gps_lat, lng: meta.gps_lng, locationAccuracy: null, locationSource: "exif", placeName: null };
+  }
+  if (geo?.lat != null && geo?.lng != null) {
+    return {
+      lat: geo.lat,
+      lng: geo.lng,
+      locationAccuracy: Number.isFinite(geo.accuracy) ? Math.round(geo.accuracy) : null,
+      locationSource: "gps",
+      placeName: geo.placeName || null,
+    };
+  }
+  return { lat: null, lng: null, locationAccuracy: null, locationSource: null, placeName: null };
+}
+
 const upload = (blob, name) =>
   base44.integrations.Core.UploadPrivateFile({ file: blob instanceof File ? blob : new File([blob], name, { type: blob.type }) }).then((r) => r.file_uri);
 
@@ -180,6 +198,8 @@ async function runTask(id) {
         original_name: file.name, sha256: t.sha, dhash: meta.dhash || null,
         taken_at: meta.taken_at, taken_at_source: meta.taken_at_source,
         gps_lat: meta.gps_lat ?? null, gps_lng: meta.gps_lng ?? null,
+        // Where the photo was taken: EXIF wins, because it is the place the camera stood.
+        ...locationFields(meta, t.geo),
         visibility: t.privateOnly ? "private" : "inherit",
       });
       updateTask(id, { status: "done" });

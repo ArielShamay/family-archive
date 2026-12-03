@@ -14,13 +14,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 
-const initial = (album, parent) => ({
+const initial = (album, parent, spot) => ({
   name: album?.name || "",
   type: album?.type || (parent ? "event" : "place"),
   description: album?.description || "",
-  place_name: album?.place_name || "",
-  lat: album?.lat ?? null,
-  lng: album?.lng ?? null,
+  place_name: album?.place_name || spot?.place_name || "",
+  lat: album?.lat ?? spot?.lat ?? null,
+  lng: album?.lng ?? spot?.lng ?? null,
   location_inherited: album ? !!album.location_inherited : !!parent,
   visibility: album?.visibility || parent?.visibility || "family",
   allowed_emails: album?.allowed_emails || parent?.allowed_emails || [],
@@ -29,15 +29,15 @@ const initial = (album, parent) => ({
   date_end: album?.date_end || "",
 });
 
-export default function AlbumFormSheet({ open, onOpenChange, album, parent }) {
-  const [f, setF] = useState(() => initial(album, parent));
+export default function AlbumFormSheet({ open, onOpenChange, album, parent, initialLocation, onCreated }) {
+  const [f, setF] = useState(() => initial(album, parent, initialLocation));
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const set = (patch) => setF((p) => ({ ...p, ...patch }));
   useEffect(() => {
-    if (open) setF(initial(album, parent));
-  }, [open, album, parent]);
+    if (open) setF(initial(album, parent, initialLocation));
+  }, [open, album, parent, initialLocation]);
 
   async function submit(e) {
     e.preventDefault();
@@ -69,7 +69,9 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent }) {
         const created = await base44.entities.Album.create({ ...payload, parent_album_id: parent?.id || null });
         await recomputeVisibility({ data: { albumId: created.id } });
         toast(`האלבום "${created.name}" נוצר`);
-        navigate({ to: "/albums/$albumId", params: { albumId: created.id } });
+        // A form opened from the map stays on the map: the new pin appears right there.
+        if (onCreated) onCreated(created);
+        else navigate({ to: "/albums/$albumId", params: { albumId: created.id } });
       }
       qc.invalidateQueries({ queryKey: ["albums"] });
       qc.invalidateQueries({ queryKey: ["map"] });

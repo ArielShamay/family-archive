@@ -43,13 +43,13 @@ const onePoint = (lat, lng, properties = {}) =>
  * The album map. One MapLibre instance lives for the whole page; albums are one clustered
  * GeoJSON source, so hundreds of albums stay fast and dragging never rebuilds anything.
  */
-export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect, onCluster, onMoveEnd, searchedPlace }) {
+export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect, onCluster, onMoveEnd, searchedPlace, spot, onSpot, onMapClick, onDismiss }) {
   const holder = useRef(null);
   const map = useRef(null);
   const ready = useRef(false);
   const appliedView = useRef(null);
-  const latest = useRef({ albums, yearRange, selectedId, searchedPlace, onSelect, onCluster, onMoveEnd });
-  latest.current = { albums, yearRange, selectedId, searchedPlace, onSelect, onCluster, onMoveEnd };
+  const latest = useRef({});
+  latest.current = { albums, yearRange, selectedId, searchedPlace, spot, onSelect, onCluster, onMoveEnd, onSpot, onMapClick, onDismiss };
 
   // Create the map once. Re-renders never touch it; unmount removes it.
   useEffect(() => {
@@ -83,6 +83,67 @@ export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect
     // The credit goes in the same corner, right under the zoom buttons: it is required by the
     // licence and must never end up hidden behind a card at the bottom of the map.
     instance.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left");
+    // "My location": one fix on click, a blue dot with its accuracy circle. Never a watch
+    // until the person turns tracking on themselves.
+    instance.addControl(
+      new maplibregl.GeolocateControl({
+        positionOptions: { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+        trackUserLocation: false,
+        showAccuracyCircle: true,
+        showUserLocation: true,
+      }),
+      "top-left",
+    );
+
+    // Marking a point: a right click with a mouse, a 500ms press with a finger.
+    const canvas = instance.getCanvasContainer();
+    const mark = (point) => {
+      const lngLat = instance.unproject([point.x, point.y]);
+      latest.current.onSpot?.({ lat: lngLat.lat, lng: lngLat.lng, point });
+    };
+    instance.on("contextmenu", (event) => {
+      event.preventDefault?.();
+      mark(event.point);
+    });
+    const noBrowserMenu = (event) => event.preventDefault();
+    canvas.addEventListener("contextmenu", noBrowserMenu);
+
+    let press = null;
+    let pressTimer = null;
+    const cancelPress = () => {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+      press = null;
+    };
+    const startPress = (event) => {
+      if (event.touches?.length !== 1) return cancelPress();
+      const touch = event.touches[0];
+      press = { x: touch.clientX, y: touch.clientY };
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => {
+        pressTimer = null;
+        if (!press) return;
+        const rect = canvas.getBoundingClientRect();
+        if (navigator.vibrate) navigator.vibrate(10);
+        mark({ x: touch.clientX - rect.left, y: touch.clientY - rect.top });
+        press = null;
+      }, 500);
+    };
+    const movePress = (event) => {
+      if (!press) return;
+      const touch = event.touches?.[0];
+      if (!touch || event.touches.length > 1) return cancelPress();
+      if (Math.hypot(touch.clientX - press.x, touch.clientY - press.y) > 10) cancelPress();
+    };
+    canvas.addEventListener("touchstart", startPress, { passive: true });
+    canvas.addEventListener("touchmove", movePress, { passive: true });
+    canvas.addEventListener("touchend", cancelPress);
+    canvas.addEventListener("touchcancel", cancelPress);
+    instance.on("dragstart", cancelPress);
+    instance.on("zoomstart", cancelPress);
+    // A drag closes an open point card.
+    instance.on("dragstart", () => latest.current.onDismiss?.());
+    instance.on("click", (event) => latest.current.onMapClick?.({ lat: event.lngLat.lat, lng: event.lngLat.lng, point: event.point }));
 
     instance.on("load", () => {
       instance.addSource("albums", {
@@ -94,6 +155,8 @@ export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect
       });
       instance.addSource("album-selected", { type: "geojson", data: EMPTY });
       instance.addSource("album-place", { type: "geojson", data: EMPTY });
+      // A point the person just marked: a ghost pin until an album exists there.
+      instance.addSource("album-spot", { type: "geojson", data: EMPTY });
 
       // An area with several albums: one circle with how many.
       instance.addLayer({
@@ -188,6 +251,29 @@ export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect
         paint: { "text-color": "#0B4E8F", "text-halo-color": "rgba(255,255,255,0.95)", "text-halo-width": 1.6 },
       });
 
+      instance.addLayer({
+        id: "spot-halo",
+        type: "circle",
+        source: "album-spot",
+        paint: {
+          "circle-radius": 18,
+          "circle-color": "rgba(10,132,255,0.16)",
+          "circle-stroke-color": "rgba(10,132,255,0.45)",
+          "circle-stroke-width": 1.5,
+        },
+      });
+      instance.addLayer({
+        id: "spot-dot",
+        type: "circle",
+        source: "album-spot",
+        paint: {
+          "circle-radius": 7,
+          "circle-color": TINT,
+          "circle-stroke-color": "#FFFFFF",
+          "circle-stroke-width": 2.5,
+        },
+      });
+
       const source = instance.getSource("albums");
 
       // Tapping an area zooms into it and lists the albums that sit there.
@@ -240,6 +326,10 @@ export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect
             : EMPTY,
         );
 
+      instance
+        .getSource("album-spot")
+        ?.setData(current.spot ? onePoint(current.spot.lat, current.spot.lng) : EMPTY);
+
       ready.current = true;
     });
 
@@ -273,6 +363,12 @@ export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect
       ?.getSource("album-place")
       ?.setData(searchedPlace ? onePoint(searchedPlace.lat, searchedPlace.lng, { name: searchedPlace.name || "" }) : EMPTY);
   }, [searchedPlace]);
+
+  // The marked point, if any.
+  useEffect(() => {
+    if (!ready.current) return;
+    map.current?.getSource("album-spot")?.setData(spot ? onePoint(spot.lat, spot.lng) : EMPTY);
+  }, [spot]);
 
   // Explicit moves (search, shortcuts, arriving from an album) fly there.
   useEffect(() => {

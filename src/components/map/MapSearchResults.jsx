@@ -5,6 +5,7 @@ export default function MapSearchResults({ search }) {
   const { open, q, busy, error, found, pickAlbum, pickPlace } = search;
   if (!open || q.trim().length < 2) return null;
   const empty = !found.results.length && !found.albums.length;
+  const down = !busy && (error || found.unavailable);
   return (
     <div
       id="map-search-results"
@@ -38,8 +39,19 @@ export default function MapSearchResults({ search }) {
       )}
       <div role="status" aria-live="polite">
         {busy && <p className="px-3 py-3 text-sm text-muted-foreground">מחפש מקומות…</p>}
-        {!busy && (error || found.unavailable) && <p className="px-3 py-3 text-sm text-destructive">שירות חיפוש המקומות אינו זמין כרגע. נסו שוב.</p>}
-        {!busy && !error && !found.unavailable && empty && <p className="px-3 py-3 text-sm text-muted-foreground">לא נמצאו תוצאות</p>}
+        {down && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2">
+            <p className="text-sm text-destructive">שירות חיפוש המקומות אינו זמין כרגע.</p>
+            <button
+              type="button"
+              onClick={search.retry}
+              className="h-9 shrink-0 rounded-full bg-secondary px-3 text-sm font-medium"
+            >
+              נסה שוב
+            </button>
+          </div>
+        )}
+        {!busy && !down && empty && <p className="px-3 py-3 text-sm text-muted-foreground">לא נמצאו תוצאות</p>}
       </div>
     </div>
   );

@@ -59,6 +59,29 @@ export const finalizeMedia = createServerFn({ method: "POST" })
     const albums = await applyMediaVisibility(sr, mine);
     await refreshStats(sr, [...albums, ...(data.alsoRefresh || [])]);
 
+    // An album with no place of its own takes the place of its first located photo.
+    try {
+      for (const albumId of [...new Set(albums)].slice(0, 20)) {
+        const album = await sr.entities.Album.get(albumId).catch(() => null);
+        if (!album || album.location_inherited || album.lat != null || album.lng != null) continue;
+        const first = (
+          await sr.entities.MediaItem.filter(
+            { album_id: albumId, deleted_at: null, lat: { $exists: true } },
+            { sort: "taken_at", limit: 1 },
+          )
+        ).items[0];
+        if (first?.lat == null || first?.lng == null) continue;
+        await sr.entities.Album.update(albumId, {
+          lat: first.lat,
+          lng: first.lng,
+          place_name: first.placeName || null,
+          location_inherited: false,
+        });
+      }
+    } catch {
+      /* a place is a bonus, never a failed upload */
+    }
+
     // Let each album's creator know new photos arrived (one unread notice per album).
     try {
       const list = await sr.entities.Album.filter({ id: { $in: albums.slice(0, 20) } }, { limit: 20 });
@@ -290,6 +313,28 @@ function placeOf(feature, bias, query) {
   const boost = typed && plain(name).startsWith(typed) ? 12 : 0;
   return { ...place, rank: (PLACE_RANK[p.type] ?? 15) - boost, distance: distanceKm(bias, { lat, lng }) };
 }
+
+// Albums are our own data, so their search always runs here; places are searched in the
+// browser (see src/lib/photon.js) and this function is only the fallback.
+export const searchAlbums = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .inputValidator(z.object({ q: z.string().trim().min(2).max(80) }))
+  .handler(async ({ data, context }) => {
+    const pattern = data.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const page = await context
+      .getBase44()
+      .entities.Album.filter(
+        {
+          $or: [
+            { name: { $regex: pattern, $options: "i" } },
+            { place_name: { $regex: pattern, $options: "i" } },
+          ],
+        },
+        { sort: "name", limit: 4 },
+      )
+      .catch(() => ({ items: [] }));
+    return { albums: page.items.map((a) => ({ id: a.id, name: a.name, place_name: a.place_name })) };
+  });
 
 export const searchPlaces = createServerFn({ method: "POST" })
   .middleware([requireUser])

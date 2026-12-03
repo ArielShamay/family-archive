@@ -75,6 +75,36 @@
     "gps_lng": {
       "type": "number"
     },
+    "lat": {
+      "type": "number",
+      "description": "Where the photo was taken: EXIF when it exists, otherwise the place it was uploaded from"
+    },
+    "lng": {
+      "type": "number"
+    },
+    "locationAccuracy": {
+      "type": "number",
+      "description": "Accuracy of the device fix in meters"
+    },
+    "locationSource": {
+      "type": "string",
+      "enum": [
+        "gps",
+        "exif",
+        "manual",
+        "album"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "gray"
+      ]
+    },
+    "placeName": {
+      "type": "string",
+      "description": "The name of the place, from reverse geocoding"
+    },
     "caption": {
       "type": "string"
     },

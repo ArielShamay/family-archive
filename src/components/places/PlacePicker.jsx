@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ClientOnly } from "@tanstack/react-router";
 import { Loader2, MapPin, Search, X } from "lucide-react";
 import { searchPlaces } from "@/lib/server-fns";
+import { searchPlacesClient } from "@/lib/photon";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -12,9 +13,15 @@ const MiniMap = lazy(() => import("@/components/places/MiniMap"));
 const cache = new Map();
 async function lookup(term) {
   if (cache.has(term)) return cache.get(term);
-  const res = await searchPlaces({ data: { q: term } });
-  cache.set(term, res.results);
-  return res.results;
+  let results;
+  try {
+    // Photon from this browser first; the server is only the fallback.
+    results = await searchPlacesClient(term, null);
+  } catch {
+    results = (await searchPlaces({ data: { q: term, placesOnly: true } })).results || [];
+  }
+  cache.set(term, results);
+  return results;
 }
 
 export default function PlacePicker({ value, onChange, parent }) {

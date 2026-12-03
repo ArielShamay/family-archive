@@ -377,6 +377,14 @@
   background-color: var(--map-land);
 }
 .maplibregl-canvas { outline: none; }
+/* A long press on the map is ours: iOS must never raise its copy bubble instead. */
+.map-shell,
+.map-shell .maplibregl-canvas-container,
+.map-shell .maplibregl-canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 /* The credit sits in the left corner with the zoom buttons, never behind a card.
    Its ⓘ is drawn here on purpose: the icon is a single 20px image, never a tiled pattern,
    and the rules win over MapLibre's own whatever order the two stylesheets load in. */
