@@ -67,7 +67,8 @@ export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect
         [179.9, 78],
       ],
       renderWorldCopies: true,
-      attributionControl: { compact: true },
+      // Added by hand below, so the credit shares the left corner with the zoom buttons.
+      attributionControl: false,
       // Flat and north-up, and one finger always drags the map.
       dragRotate: false,
       pitchWithRotate: false,
@@ -79,6 +80,9 @@ export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect
 
     // Zoom buttons for a mouse: a trackpad has no pinch. Positioned by CSS, see index.css.
     instance.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+    // The credit goes in the same corner, right under the zoom buttons: it is required by the
+    // licence and must never end up hidden behind a card at the bottom of the map.
+    instance.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left");
 
     instance.on("load", () => {
       instance.addSource("albums", {

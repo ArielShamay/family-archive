@@ -377,20 +377,46 @@
   background-color: var(--map-land);
 }
 .maplibregl-canvas { outline: none; }
-/* The credit stays small and quiet, and is always reachable. */
-.maplibregl-ctrl-attrib.maplibregl-compact {
-  margin: 0 4px 4px;
-  border-radius: 8px;
-  background-color: rgba(255, 253, 248, 0.86);
-  font-size: 10px;
+/* The credit sits in the left corner with the zoom buttons, never behind a card.
+   Its ⓘ is a real 44px target, and the opened panel stays readable over the map. */
+.map-shell .maplibregl-ctrl-attrib.maplibregl-compact {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: 12px;
+  background-color: var(--surface-material);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  backdrop-filter: blur(16px) saturate(170%);
+  box-shadow: var(--surface-shadow);
+  font-size: 11px;
+  line-height: 1.4;
   direction: ltr;
 }
-.maplibregl-ctrl-attrib a { color: hsl(var(--primary)); }
+.map-shell .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background-color: transparent;
+  background-position: center;
+  background-size: 18px 18px;
+  opacity: 1;
+}
+.map-shell .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  width: auto;
+  height: auto;
+  max-width: min(80vw, 320px);
+  padding: 10px 12px 10px 48px;
+}
+.map-shell .maplibregl-ctrl-attrib a { color: hsl(var(--primary)); }
+.dark .map-shell .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
-/* Zoom buttons: 44px targets in the app's material, on the left and clear of the bottom cards.
-   The credit sits in the top corner, under the map's quick buttons, and is never covered. */
+/* Zoom buttons and the credit share one column in the left corner: the credit sits right
+   under the zoom buttons, so no card at the bottom of the map can cover either of them. */
 .map-shell .maplibregl-ctrl-top-left { top: 64px; left: 12px; }
-.map-shell .maplibregl-ctrl-top-right { top: 120px; right: 12px; }
+.map-shell .maplibregl-ctrl-top-left .maplibregl-ctrl { margin: 0 0 8px; }
 .map-shell .maplibregl-ctrl-group {
   overflow: hidden;
   border-radius: 12px;
@@ -406,8 +432,7 @@
 }
 .map-shell .maplibregl-ctrl-group button + button { border-top: 1px solid var(--surface-border); }
 @media (min-width: 1024px) {
-  .map-shell .maplibregl-ctrl-top-left { top: auto; bottom: 16px; left: 16px; }
-  .map-shell .maplibregl-ctrl-top-right { top: 60px; right: 16px; }
+  .map-shell .maplibregl-ctrl-top-left { top: 64px; bottom: auto; left: 16px; }
 }
 .dark .maplibregl-ctrl-attrib.maplibregl-compact {
   background-color: rgba(28, 28, 30, 0.82);
