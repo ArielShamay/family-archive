@@ -533,6 +533,24 @@
   color: hsl(var(--coral));
   filter: drop-shadow(0 3px 5px rgba(42, 31, 23, 0.35));
 }
+/* MapLibre places its markers absolutely (top/left 0 plus a transform). A marker's own
+   class must never win over that: with position:relative the pin lands in a corner, and a
+   transform animation (like .fa-pin's drop) overrides the transform MapLibre sets. */
+.maplibregl-marker.maplibregl-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+/* A pin that is a real MapLibre marker: no position, no transform, no animation of its own. */
+.fa-map-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: hsl(var(--coral));
+  filter: drop-shadow(0 3px 5px rgba(42, 31, 23, 0.35));
+}
 .fa-cluster {
   display: flex;
   align-items: center;

@@ -8,7 +8,7 @@ const PIN_SVG =
 
 const pinElement = () => {
   const element = document.createElement("div");
-  element.className = "fa-pin fa-pin-marker";
+  element.className = "fa-map-pin";
   element.innerHTML = PIN_SVG;
   return element;
 };
@@ -16,7 +16,7 @@ const pinElement = () => {
 /** A small pick-a-place map: tap or drag the pin to choose where an album was taken. */
 export default function MiniMap({ lat, lng, onPick, className = "h-44" }) {
   const hasPoint = lat != null && lng != null;
-  const { containerRef, mapRef } = useMapLibre({
+  const { containerRef, mapRef, ready } = useMapLibre({
     center: hasPoint ? { lat, lng } : ISRAEL_VIEW,
     zoom: hasPoint ? 12 : ISRAEL_VIEW.zoom,
   });
@@ -35,7 +35,7 @@ export default function MiniMap({ lat, lng, onPick, className = "h-44" }) {
       map.off("click", place);
       map.off("contextmenu", place);
     };
-  }, [mapRef]);
+  }, [mapRef, ready]);
 
   // One draggable pin, created once.
   useEffect(() => {
@@ -54,7 +54,7 @@ export default function MiniMap({ lat, lng, onPick, className = "h-44" }) {
       markerRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasPoint, mapRef]);
+  }, [hasPoint, mapRef, ready]);
 
   // Follow a point that changed from outside (a picked search result).
   useEffect(() => {
@@ -65,7 +65,7 @@ export default function MiniMap({ lat, lng, onPick, className = "h-44" }) {
     if (Math.abs(center.lat - lat) > 0.0005 || Math.abs(center.lng - lng) > 0.0005) {
       map.jumpTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 11) });
     }
-  }, [lat, lng, hasPoint, mapRef]);
+  }, [lat, lng, hasPoint, mapRef, ready]);
 
   return (
     <div className={`overflow-hidden rounded-xl border ${className}`}>

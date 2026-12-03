@@ -8,7 +8,7 @@ const DOT_SVG =
 
 // A small, non-interactive map for the photo info panel.
 export default function StaticMapThumb({ lat, lng }) {
-  const { containerRef, mapRef } = useMapLibre({ center: { lat, lng }, zoom: 13, interactive: false });
+  const { containerRef, mapRef, ready } = useMapLibre({ center: { lat, lng }, zoom: 13, interactive: false });
 
   // A different photo in the same panel moves the thumb with it.
   useEffect(() => {
@@ -18,17 +18,17 @@ export default function StaticMapThumb({ lat, lng }) {
     if (Math.abs(center.lat - lat) > 0.0005 || Math.abs(center.lng - lng) > 0.0005) {
       map.jumpTo({ center: [lng, lat] });
     }
-  }, [lat, lng, mapRef]);
+  }, [lat, lng, mapRef, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return undefined;
     const element = document.createElement("div");
-    element.className = "fa-pin fa-pin-marker";
+    element.className = "fa-map-pin";
     element.innerHTML = DOT_SVG;
     const marker = new maplibregl.Marker({ element, anchor: "bottom" }).setLngLat([lng, lat]).addTo(map);
     return () => marker.remove();
-  }, [lat, lng, mapRef]);
+  }, [lat, lng, mapRef, ready]);
 
   return (
     <div className="mt-2">
