@@ -82,7 +82,7 @@ export default function UploadPanel() {
       <div className="mt-2">
         <div className="relative h-3 overflow-hidden rounded-full bg-secondary">
           <div
-            className="relative h-full rounded-full bg-golden-hour transition-[width] duration-300 ease-out"
+            className="relative h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
             style={{ width: `${Math.max(pct, 4)}%` }}
           >
             <span className="absolute inset-0 rounded-full bg-white/25 mix-blend-overlay" />

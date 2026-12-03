@@ -208,7 +208,7 @@ function MapPage() {
                 מקום נקבע מתוך אלבום: פותחים אלבום, מוסיפים לו מקום, והוא מופיע כאן כסיכה.
               </p>
             </div>
-            <Link to="/" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-golden-hour px-4 text-[14px] font-semibold text-ink shadow-sun">
+            <Link to="/" className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground">
               <MapPin className="h-4 w-4" />
               לאלבומים
             </Link>
