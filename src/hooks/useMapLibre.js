@@ -30,9 +30,33 @@ export default function useMapLibre({ center, zoom = 7, interactive = true, minZ
     map.keyboard.disableRotation();
     mapRef.current = map;
 
+    // MapLibre opens the credit on add; it must start as the ⓘ alone, in every width.
+    const collapseCredit = () => {
+      const credit = map.getContainer().querySelector(".maplibregl-ctrl-attrib.maplibregl-compact");
+      credit?.classList.remove("maplibregl-compact-show");
+    };
+    map.on("load", collapseCredit);
+
+    // A map that opens inside a sheet or a dialog is created while the panel is still
+    // animating in, so its first size is wrong and its markers land in a corner. When the
+    // opening animation ends, resize and re-apply the centre, which also moves the markers.
+    const settle = () => {
+      map.resize();
+      map.jumpTo({ center: [center.lng, center.lat], zoom: map.getZoom() });
+      collapseCredit();
+    };
+    const panel = containerRef.current.closest('[data-state="open"]');
+    const onAnimationEnd = (event) => {
+      if (event.target === panel) settle();
+    };
+    panel?.addEventListener("animationend", onAnimationEnd);
+    const frame = requestAnimationFrame(settle);
+
     const observer = new ResizeObserver(() => map.resize());
     observer.observe(containerRef.current);
     return () => {
+      cancelAnimationFrame(frame);
+      panel?.removeEventListener("animationend", onAnimationEnd);
       observer.disconnect();
       map.remove();
       mapRef.current = null;

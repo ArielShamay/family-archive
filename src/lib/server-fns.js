@@ -264,11 +264,14 @@ const distanceKm = (a, b) => {
 const PLACE_LAYERS = ["city", "locality", "district", "county", "state", "country"];
 
 async function geocodeSearch(q, bias, placesOnly) {
+  // lang=default returns the local name (Hebrew in Israel); without it Photon answers in
+  // the language of the request's Accept-Language header.
   const params = new URLSearchParams({
     q,
     limit: "12",
     lat: String(bias.lat),
     lon: String(bias.lng),
+    lang: "default",
   });
   if (placesOnly) for (const layer of PLACE_LAYERS) params.append("layer", layer);
   const json = await photon(`${PHOTON_SEARCH_URL}?${params}`);
@@ -289,7 +292,7 @@ async function geocodeSearch(q, bias, placesOnly) {
 }
 
 async function geocodeReverse(lat, lng) {
-  const json = await photon(`${PHOTON_REVERSE_URL}?lat=${lat}&lon=${lng}&limit=1`);
+  const json = await photon(`${PHOTON_REVERSE_URL}?lat=${lat}&lon=${lng}&limit=1&lang=default`);
   return (json.features || []).map(placeOf).filter(Boolean)[0] || null;
 }
 

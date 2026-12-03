@@ -83,6 +83,17 @@ export default function AlbumMap({ albums, selectedId, view, yearRange, onSelect
     // The credit goes in the same corner, right under the zoom buttons: it is required by the
     // licence and must never end up hidden behind a card at the bottom of the map.
     instance.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left");
+    // MapLibre expands the credit as soon as it is added; it starts as the ⓘ alone and
+    // opens only when the person taps it.
+    const collapseCredit = () => {
+      instance
+        .getContainer()
+        .querySelector(".maplibregl-ctrl-attrib.maplibregl-compact")
+        ?.classList.remove("maplibregl-compact-show");
+    };
+    collapseCredit();
+    requestAnimationFrame(collapseCredit);
+    instance.on("load", collapseCredit);
     // "My location": one fix on click, a blue dot with its accuracy circle. Never a watch
     // until the person turns tracking on themselves.
     instance.addControl(

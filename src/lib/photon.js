@@ -84,7 +84,9 @@ export async function searchPlacesClient(q, center, signal) {
   const key = `q:${q.toLowerCase()}|${bias.lat.toFixed(1)},${bias.lng.toFixed(1)}`;
   const hit = cached(key);
   if (hit) return hit;
-  const params = new URLSearchParams({ q, limit: "12", lat: String(bias.lat), lon: String(bias.lng) });
+  // lang=default asks Photon for the local name; without it, it reads the browser's own
+  // Accept-Language and answers "Haifa" to a Hebrew speaker.
+  const params = new URLSearchParams({ q, limit: "12", lat: String(bias.lat), lon: String(bias.lng), lang: "default" });
   for (const layer of PLACE_LAYERS) params.append("layer", layer);
   const json = await getJson(`${PHOTON_SEARCH_URL}?${params}`, signal);
   const seen = new Set();
@@ -110,7 +112,7 @@ export async function reversePlaceClient(lat, lng, signal) {
   const key = `r:${lat.toFixed(3)},${lng.toFixed(3)}`;
   const hit = cached(key);
   if (hit) return hit;
-  const json = await getJson(`${PHOTON_REVERSE_URL}?lat=${lat}&lon=${lng}&limit=1`, signal);
+  const json = await getJson(`${PHOTON_REVERSE_URL}?lat=${lat}&lon=${lng}&limit=1&lang=default`, signal);
   const place = (json.features || []).map((feature) => placeOf(feature)).filter(Boolean)[0] || null;
   return place ? remember(key, place) : null;
 }
