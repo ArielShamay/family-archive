@@ -10,6 +10,16 @@ const DOT_SVG =
 export default function StaticMapThumb({ lat, lng }) {
   const { containerRef, mapRef } = useMapLibre({ center: { lat, lng }, zoom: 13, interactive: false });
 
+  // A different photo in the same panel moves the thumb with it.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const center = map.getCenter();
+    if (Math.abs(center.lat - lat) > 0.0005 || Math.abs(center.lng - lng) > 0.0005) {
+      map.jumpTo({ center: [lng, lat] });
+    }
+  }, [lat, lng, mapRef]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return undefined;
