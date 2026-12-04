@@ -40,7 +40,7 @@ export const useFamily = () => useQuery({ queryKey: ["family"], queryFn: () => l
 export const useAvatarUrl = (uri) =>
   useQuery({
     queryKey: ["avatar", uri],
-    queryFn: () => base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri, expires_in: 3600 }).then((r) => r.signed_url),
+    queryFn: () => base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri, expires_in: 900 }).then((r) => r.signed_url),
     enabled: !!uri,
     staleTime: 50 * 60 * 1000,
   }).data;
@@ -76,4 +76,5 @@ export const useUnreadNotifications = () =>
   }).data || 0;
 
 export const canContribute = (u) => u?.role === "admin" || u?.family_role === "contributor";
-export const canEdit = (u, rec) => u?.role === "admin" || (!!rec && rec.created_by_id === u?.id);
+// A record is mine when I uploaded it (uploader_id, written by the server) or created it.
+export const canEdit = (u, rec) => u?.role === "admin" || (!!rec && (rec.uploader_id || rec.created_by_id) === u?.id);

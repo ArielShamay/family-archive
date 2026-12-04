@@ -8,10 +8,6 @@
     "user_id": {
       "type": "string"
     },
-    "user_email": {
-      "type": "string",
-      "description": "Lowercased email, kept so an invitation can be matched before the person registers"
-    },
     "role": {
       "type": "string",
       "enum": [

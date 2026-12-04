@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { report, syncAlbumTree, syncGroup } from "@/lib/access-fanout.server";
+import { report, syncAlbumTree, syncGroup } from "../src/lib/access-fanout.server.js";
 
 // A tiny in-memory stand-in for the SDK, enough for the fan-out's own queries.
 function table() {
@@ -219,4 +219,34 @@ test("the consistency report finds nothing after a sync, and finds a missing row
   await sdk.entities.AlbumAccess.delete(row.id);
   const check = await report(sdk);
   assert.equal(check.deviations.some((d) => d.issue === "missing" && d.user === "u-viewer"), true);
+});
+
+test("a person who left stays out, even when a group would let them back in", async () => {
+  const sdk = fakeSdk();
+  await seed(sdk);
+  // The group member leaves the child album.
+  await sdk.entities.Album.update("alb-child", { left_ids: ["u-group"] });
+  await syncAlbumTree(sdk, "alb-parent");
+
+  const rows = [...sdk.tables.AlbumAccess.rows.values()];
+  assert.equal(rows.some((r) => r.album_id === "alb-child" && r.user_id === "u-group"), false);
+  const child = sdk.tables.Album.rows.get("alb-child");
+  assert.equal((child.viewer_ids || []).includes("u-group"), false);
+});
+
+test("a downgraded role reaches upload_album_ids", async () => {
+  const sdk = fakeSdk();
+  await seed(sdk);
+  await syncAlbumTree(sdk, "alb-parent");
+  // A contributor may upload.
+  assert.deepEqual(sdk.tables.User.rows.get("u-group").upload_album_ids, ["alb-child"]);
+
+  // Demote the group to viewer, then fan out again.
+  const grant = [...sdk.tables.AlbumGrant.rows.values()].find((g) => g.principal_id === "grp-1");
+  await sdk.entities.AlbumGrant.update(grant.id, { role: "viewer" });
+  await syncAlbumTree(sdk, "alb-parent");
+
+  // The person may still look, but the album is gone from their upload list.
+  assert.deepEqual(sdk.tables.User.rows.get("u-group").upload_album_ids, []);
+  assert.deepEqual(sdk.tables.User.rows.get("u-group").album_ids, ["alb-child"]);
 });

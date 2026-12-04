@@ -1,7 +1,7 @@
 // Keeps AlbumAccess, Album.viewer_ids and User.album_ids in step with the grants.
 // Server only: every write here runs with the service role, after a server function
 // has already decided that the caller is allowed to cause it.
-import { roleOnAlbum } from "@/lib/access";
+import { roleOnAlbum } from "./access.js";
 
 const CHUNK = 500;
 
@@ -108,6 +108,8 @@ export function rolesForAlbum(album, { albumsById, grantsByAlbum, groups, blocks
       ancestorGrants: inherited,
       groupMembers: groups,
       blocked: isBlocked(blocks, userId, ownerId),
+      // Someone who left stays out, even when a group grant would let them back in.
+      left: (album.left_ids || []).includes(userId),
     });
     if (role) roles.set(userId, role);
   }
@@ -152,10 +154,18 @@ export async function syncAlbum(sr, albumId, ctx) {
   const toRemove = existing.filter((row) => !roles.has(row.user_id));
   const toAdd = [];
   const toUpdate = [];
+  // Everyone whose row is written, by id: the map is keyed by user, so a changed
+  // role is remembered here and reaches syncUsers.
+  const touchedUsers = new Set(toRemove.map((row) => row.user_id));
   for (const [userId, role] of roles) {
     const row = byUser.get(userId);
-    if (!row) toAdd.push({ album_id: albumId, user_id: userId, role, owner_id: ownerId });
-    else if (row.role !== role || row.owner_id !== ownerId) toUpdate.push({ id: row.id, role, owner_id: ownerId });
+    if (!row) {
+      toAdd.push({ album_id: albumId, user_id: userId, role, owner_id: ownerId });
+      touchedUsers.add(userId);
+    } else if (row.role !== role || row.owner_id !== ownerId) {
+      toUpdate.push({ id: row.id, role, owner_id: ownerId });
+      touchedUsers.add(userId);
+    }
   }
 
   if (toRemove.length) await deleteRows(sr.entities.AlbumAccess, toRemove.map((row) => row.id));
@@ -168,8 +178,7 @@ export async function syncAlbum(sr, albumId, ctx) {
     await sr.entities.Album.update(albumId, { viewer_ids: viewerIds, owner_id: ownerId });
   }
 
-  const users = [...new Set([...toRemove.map((row) => row.user_id), ...toAdd.map((row) => row.user_id), ...toUpdate.map((row) => byUser.get(row.id)?.user_id).filter(Boolean)])];
-  return { removed: toRemove.length, added: toAdd.length, changed: toUpdate.length, users };
+  return { removed: toRemove.length, added: toAdd.length, changed: toUpdate.length, users: [...touchedUsers] };
 }
 
 /** The shared in-memory context one fan-out run works from. */
@@ -254,7 +263,7 @@ export async function syncUsers(sr, userIds) {
       if (!uploadByUser.has(row.user_id)) uploadByUser.set(row.user_id, []);
       uploadByUser.get(row.user_id).push(row.album_id);
     }
-    const users = await sr.entities.User.filter({ id: { $in: part } }, "-created_date", 200, 0);
+    const users = (await sr.entities.User.filter({ id: { $in: part } }, { limit: 200 })).items;
     for (const user of users) {
       const next = [...new Set(byUser.get(user.id) || [])].sort();
       const nextUpload = [...new Set(uploadByUser.get(user.id) || [])].sort();

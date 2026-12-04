@@ -4,6 +4,7 @@ import { MapPin, X } from "lucide-react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { suggestAlbumLocation } from "@/lib/server-fns";
+import { updateAlbum } from "@/lib/album-fns";
 import { Button } from "@/components/ui/button";
 
 // Shown on an album that has photos with GPS but no place yet: one tap puts it on the map.
@@ -29,12 +30,13 @@ export default function LocationSuggestion({ album, canManage }) {
   const accept = async () => {
     setBusy(true);
     try {
-      await base44.entities.Album.update(album.id, {
+      await updateAlbum({ data: {
+        id: album.id,
         lat: suggestion.lat,
         lng: suggestion.lng,
         place_name: suggestion.name || "מקום מהתמונות",
         location_inherited: false,
-      });
+      } });
       qc.invalidateQueries({ queryKey: ["albums"] });
       qc.invalidateQueries({ queryKey: ["map"] });
       toast("האלבום שויך למקום והופיע על המפה");

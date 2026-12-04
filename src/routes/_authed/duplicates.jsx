@@ -78,7 +78,7 @@ function DuplicatesPage() {
   }, [albumId, includeSubs, run]);
 
   const isAdmin = user?.role === "admin";
-  const mine = (m) => !!m && (m.created_by_id === user?.id || isAdmin);
+  const mine = (m) => !!m && ((m.uploader_id || m.created_by_id) === user?.id || isAdmin);
   const canTrash = (g) => g.ids.every((id) => mine(items.get(id)));
 
   const decorate = (g) =>
@@ -88,7 +88,7 @@ function DuplicatesPage() {
       .map((m) => ({
         ...m,
         albumName: albums?.find((a) => a.id === m.album_id)?.name,
-        uploaderName: family?.find((f) => f.id === m.created_by_id)?.name,
+        uploaderName: family?.find((f) => f.id === (m.uploader_id || m.created_by_id))?.name,
       }));
 
   const refresh = () => {

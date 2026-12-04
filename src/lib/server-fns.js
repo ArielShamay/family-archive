@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { albumMetaFor, applyMediaVisibility, listAll, recomputeTree, refreshStats } from "@/lib/archive.server";
+import { dropAlbum, dropUser } from "@/lib/access-fanout.server";
 import { normEmails } from "@/lib/visibility";
 import { displayName, emailsById, hasUnread, notify } from "@/lib/notify.server";
 import { ISRAEL_BIAS, PHOTON_REVERSE_URL, PHOTON_SEARCH_URL } from "@/lib/mapConfig";
@@ -9,6 +10,12 @@ import { ISRAEL_BIAS, PHOTON_REVERSE_URL, PHOTON_SEARCH_URL } from "@/lib/mapCon
 const forbidden = () => Object.assign(new Error("Forbidden"), { status: 403 });
 const isAdmin = (u) => u.role === "admin";
 const ids = z.array(z.string().max(64)).max(200);
+
+const chunk = (list, size) => {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+};
 
 // Creates (or refreshes) signed links for the photos the caller can read. One call per batch.
 export const getSignedUrls = createServerFn({ method: "POST" })
@@ -106,16 +113,17 @@ export const finalizeMedia = createServerFn({ method: "POST" })
     return { updated: mine.length };
   });
 
+// The legacy visibility pass (allowed_emails / effective_*) no longer decides anything:
+// access is computed from grants by the fan-out. The album's stats are still refreshed.
 export const recomputeVisibility = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .inputValidator(z.object({ albumId: z.string().max(64) }))
   .handler(async ({ data, context }) => {
     const album = await context.getBase44().entities.Album.get(data.albumId);
-    if (album.created_by_id !== context.user.id && !isAdmin(context.user)) throw forbidden();
+    if ((album.owner_id || album.created_by_id) !== context.user.id && !isAdmin(context.user)) throw forbidden();
     const sr = context.getBase44().asServiceRole;
-    const updated = await recomputeTree(sr, album.id);
     await refreshStats(sr, [album.id]);
-    return { updated };
+    return { updated: 0 };
   });
 
 export const refreshAlbums = createServerFn({ method: "POST" })
@@ -127,36 +135,52 @@ export const refreshAlbums = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// Names and avatars of the family, for pickers and "uploaded by".
+// Names and avatars of the people this viewer already shares something with: the members
+// of their albums and of their groups. Nobody else, and never an email address.
 export const listFamily = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
     const sr = context.getBase44().asServiceRole;
-    const users = await sr.entities.User.list();
+    const myAlbums = (await sr.entities.AlbumAccess.filter({ user_id: context.user.id }, { limit: 500 })).items;
+    const ids = new Set([context.user.id]);
+    for (const albums of chunk(myAlbums.map((row) => row.album_id), 200)) {
+      if (!albums.length) continue;
+      const rows = await sr.entities.AlbumAccess.filter({ album_id: { $in: albums } }, { limit: 500 });
+      for (const row of rows.items) ids.add(row.user_id);
+    }
+    const myGroups = (await sr.entities.GroupMember.filter({ user_id: context.user.id }, { limit: 200 })).items;
+    for (const groups of chunk(myGroups.map((row) => row.group_id), 100)) {
+      if (!groups.length) continue;
+      const rows = await sr.entities.GroupMember.filter({ group_id: { $in: groups } }, { limit: 500 });
+      for (const row of rows.items) ids.add(row.user_id);
+    }
+    const profiles = await listAll(sr.entities.UserProfile, { user_id: { $in: [...ids].slice(0, 500) } });
+    const nameOf = new Map(profiles.map((p) => [p.user_id, p]));
     return Promise.all(
-      users.map(async (u) => ({
-        id: u.id,
-        email: (u.email || "").toLowerCase(),
-        name: u.display_name || u.full_name || u.email,
-        role: u.role === "admin" ? "admin" : u.family_role || "contributor",
-        avatar_url: u.avatar_uri
-          ? (await sr.integrations.Core.CreateFileSignedUrl({ file_uri: u.avatar_uri, expires_in: 3600 })).signed_url
-          : null,
-      })),
+      [...ids].map(async (id) => {
+        const profile = nameOf.get(id);
+        return {
+          id,
+          name: profile?.display_name || "בן משפחה",
+          avatar_url: profile?.avatar_uri
+            ? (await sr.integrations.Core.CreateFileSignedUrl({ file_uri: profile.avatar_uri, expires_in: 900 }).catch(() => null))
+                ?.signed_url || null
+            : null,
+        };
+      }),
     );
   });
 
-// On sign-in: give the user the family role their invitation set (default contributor).
+// On sign-in: close the invitation that brought the person here. Nothing else is granted:
+// access comes only from album grants and group membership, never from signing up.
 export const ensureMembership = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    const u = context.user;
-    if (u.role === "admin" || u.family_role) return { changed: false };
     const sr = context.getBase44().asServiceRole;
-    const inv = (await sr.entities.Invitation.filter({ email: (u.email || "").toLowerCase() }, { limit: 1 })).items[0];
-    await sr.entities.User.update(u.id, { family_role: inv?.family_role === "viewer" ? "viewer" : "contributor" });
+    const email = (context.user.email || "").toLowerCase();
+    const inv = (await sr.entities.Invitation.filter({ email, status: "pending" }, { limit: 1 })).items[0];
     if (inv) await sr.entities.Invitation.update(inv.id, { status: "accepted" });
-    return { changed: true };
+    return { changed: !!inv };
   });
 
 const roleSchema = z.enum(["admin", "contributor", "viewer"]);
@@ -422,7 +446,7 @@ export const getMapAlbums = createServerFn({ method: "GET" })
     await Promise.all([...uriOf].map(async ([id, uri]) => {
       if (!uri) return;
       try {
-        signed.set(id, (await core.CreateFileSignedUrl({ file_uri: uri, expires_in: 3600 })).signed_url);
+        signed.set(id, (await core.CreateFileSignedUrl({ file_uri: uri, expires_in: 900 })).signed_url);
       } catch {
         /* a missing cover never breaks the map */
       }
@@ -505,7 +529,8 @@ export const getAlbumMeta = createServerFn({ method: "POST" })
     return { meta: await albumMetaFor(base, albums) };
   });
 
-// ---------- Circles (מעגלים) ----------
+// ---------- Legacy circles: no longer part of any access decision ----------
+// Sharing is grants and groups now, so these three helpers only clean up old rows.
 
 const circleInput = z.object({
   id: z.string().max(64).optional(),
@@ -717,14 +742,24 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     const me = context.user;
     const email = (me.email || "").toLowerCase();
 
-    // Their own photos and stories go first, then the albums that held them.
+    // Albums are deleted by ownership, never by who created them: an album handed to
+    // someone else belongs to them now and must survive.
+    const owned = await listAll(sr.entities.Album, { owner_id: me.id });
+    for (const album of owned) {
+      await sr.entities.MediaItem.deleteMany({ album_id: album.id });
+      await dropAlbum(sr, album.id);
+      await sr.entities.Album.delete(album.id);
+    }
+
+    // Their own photos and stories go next, wherever they sit.
     await sr.entities.Story.deleteMany({ created_by_id: me.id });
+    await sr.entities.MediaItem.deleteMany({ uploader_id: me.id });
     await sr.entities.MediaItem.deleteMany({ created_by_id: me.id });
     await sr.entities.FaceTag.deleteMany({ created_by_id: me.id });
-    await sr.entities.Album.deleteMany({ created_by_id: me.id });
-    await sr.entities.Circle.deleteMany({ created_by_id: me.id });
     await sr.entities.DuplicateDismissal.deleteMany({ created_by_id: me.id });
     await sr.entities.Notification.deleteMany({ user_email: email });
+    // Every row that named them as a member of someone else's album or group.
+    await dropUser(sr, me.id);
 
     // The person stays in the family tree; only the link to the deleted account goes.
     const people = await listAll(sr.entities.Person, { linked_user_email: email });

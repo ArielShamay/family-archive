@@ -11,6 +11,10 @@
         "type": "string"
       }
     },
+    "uploader_id": {
+      "type": "string",
+      "description": "The person who uploaded it. Written by the server, and the only field that decides who may edit it"
+    },
     "file_uri_original": {
       "type": "string"
     },
@@ -122,54 +126,33 @@
         "yellow",
         "red"
       ],
-      "default": "inherit"
+      "default": "inherit",
+      "description": "Legacy label kept for older records. Access is decided by album membership only"
     },
     "allowed_emails": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Resolved emails of everyone who may see it"
+      "description": "Legacy field, no longer part of any access decision"
     },
     "allowed_circle_ids": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Circles used in the share, kept so a circle change can be applied later"
+      "description": "Legacy field, no longer part of any access decision"
     },
     "effective_visibility": {
       "type": "string",
-      "enum": [
-        "family",
-        "selected",
-        "private"
-      ],
-      "enumColors": [
-        "green",
-        "yellow",
-        "red"
-      ],
-      "rls": {
-        "update": {
-          "user_condition": {
-            "collaborator_role": "editor"
-          }
-        }
-      }
+      "description": "Legacy field, no longer part of any access decision"
     },
     "effective_viewers": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "rls": {
-        "update": {
-          "user_condition": {
-            "collaborator_role": "editor"
-          }
-        }
-      }
+      "description": "Legacy field, no longer part of any access decision"
     },
     "deleted_at": {
       "type": "string",
@@ -284,15 +267,6 @@
           }
         },
         {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "data.effective_visibility": "family"
-        },
-        {
-          "data.effective_viewers": "{{user.email}}"
-        },
-        {
           "user_condition": {
             "role": "admin"
           }
@@ -300,16 +274,9 @@
       ]
     },
     "create": {
-      "$and": [
-        {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "data.album_id": {
-            "$in": "{{user.data.upload_album_ids}}"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "update": {
       "user_condition": {

@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { updateAlbum } from "@/lib/album-fns";
 import MediaThumb from "@/components/media/MediaThumb";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export async function setAlbumCover(album, item) {
-  await base44.entities.Album.update(album.id, { cover_media_id: item.id, cover_thumbhash: item.thumbhash || null });
+  await updateAlbum({ data: { id: album.id, cover_media_id: item.id, cover_thumbhash: item.thumbhash || null } });
 }
 
 export default function CoverPickerDialog({ open, onOpenChange, album, albumIds }) {

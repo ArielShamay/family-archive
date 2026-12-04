@@ -1,11 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { can } from "@/lib/access";
+import { can, uploaderOf } from "@/lib/access";
 import { albumRoleOf, assertCan } from "@/lib/access-check.server";
+import { syncAlbumTree } from "@/lib/access-fanout.server";
 
-// The upload path: permission first, then the record, created as the caller so
-// created_by_id stays the real uploader.
+// The upload path: permission first, then the record. The record is written by the
+// server, which stamps uploader_id itself: the browser never names the uploader and
+// never picks the albums the photo also appears in.
 const mediaInput = z.object({
   albumId: z.string().max(64),
   file_uri_original: z.string().max(500),
@@ -29,7 +31,6 @@ const mediaInput = z.object({
   locationAccuracy: z.number().optional(),
   locationSource: z.enum(["gps", "exif", "manual", "album"]).optional(),
   placeName: z.string().max(200).optional(),
-  visibility: z.enum(["inherit", "family", "selected", "private"]).optional(),
 });
 
 export const createMedia = createServerFn({ method: "POST" })
@@ -38,11 +39,19 @@ export const createMedia = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { albumId, ...fields } = data;
     await assertCan(context.getBase44(), context.user, albumId, "upload");
+    const sr = context.getBase44().asServiceRole;
     const clean = Object.fromEntries(
-      Object.entries({ ...fields, album_id: albumId, deleted_at: null }).filter(([, value]) => value !== undefined),
+      Object.entries({
+        ...fields,
+        album_id: albumId,
+        uploader_id: context.user.id,
+        deleted_at: null,
+      }).filter(([, value]) => value !== undefined),
     );
-    // As the caller, never as the service role: the uploader must stay the real person.
-    return context.getBase44().entities.MediaItem.create(clean);
+    const created = await sr.entities.MediaItem.create(clean);
+    // The uploader's own access row must exist before the album can be written to.
+    await syncAlbumTree(sr, albumId).catch(() => {});
+    return created;
   });
 
 // ---------- Writes ----------
@@ -52,9 +61,6 @@ export const createMedia = createServerFn({ method: "POST" })
 const mediaPatch = z.object({
   id: z.string().max(64),
   caption: z.string().max(2000).optional(),
-  visibility: z.enum(["inherit", "family", "selected", "private"]).optional(),
-  allowed_emails: z.array(z.string().max(200)).max(200).optional(),
-  allowed_circle_ids: z.array(z.string().max(64)).max(50).optional(),
   album_id: z.string().max(64).optional(),
   extra_album_ids: z.array(z.string().max(64)).max(50).optional(),
   deleted_at: z.string().max(40).nullable().optional(),
@@ -70,7 +76,7 @@ const mediaPatch = z.object({
 async function mayWrite(sr, user, item) {
   const { role } = await albumRoleOf(sr, user.id, item.album_id);
   if (can(role, "editAnyMedia")) return role;
-  const mine = item.created_by_id === user.id;
+  const mine = uploaderOf(item) === user.id;
   return mine && can(role, "editOwnMedia", { isUploader: true }) ? role : null;
 }
 
@@ -93,6 +99,19 @@ export const updateMediaMany = createServerFn({ method: "POST" })
       if (patch.album_id && patch.album_id !== item.album_id) {
         const target = await albumRoleOf(sr, context.user.id, patch.album_id);
         if (!can(target.role, "upload")) continue;
+      }
+      // Every extra album is an album this photo will appear in: it needs the same right.
+      if (patch.extra_album_ids?.length) {
+        let allowed = true;
+        for (const albumId of patch.extra_album_ids) {
+          if (albumId === (patch.album_id || item.album_id)) continue;
+          const extra = await albumRoleOf(sr, context.user.id, albumId);
+          if (!can(extra.role, "upload")) {
+            allowed = false;
+            break;
+          }
+        }
+        if (!allowed) continue;
       }
       const { id, ...rest } = patch;
       const clean = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));

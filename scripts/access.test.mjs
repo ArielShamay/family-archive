@@ -5,6 +5,7 @@ import {
   canGrant,
   canGroup,
   canGroupGrant,
+  canManageTarget,
   effectiveRole,
   groupRoleOf,
   highestRole,
@@ -165,4 +166,15 @@ test("only the founder or an admin of the group may give it an album", () => {
   assert.equal(canGroupGrant("admin"), true);
   assert.equal(canGroupGrant("member"), false);
   assert.equal(canGroupGrant(null), false);
+});
+
+test("an admin never touches another admin, and only the owner touches one", () => {
+  // The new role and the target's current role both have to be within reach.
+  assert.equal(canManageTarget("admin", "contributor", "viewer"), true);
+  assert.equal(canManageTarget("admin", "contributor", "admin"), false);
+  assert.equal(canManageTarget("admin", "admin", "viewer"), false);
+  assert.equal(canManageTarget("admin", "viewer", "contributor"), true);
+  assert.equal(canManageTarget("owner", "admin", "contributor"), true);
+  assert.equal(canManageTarget("owner", "owner", "admin"), false);
+  assert.equal(canManageTarget("contributor", "viewer", "viewer"), false);
 });

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { can, canGrant, canGroupGrant, ROLE_LABEL } from "@/lib/access";
+import { can, canGrant, canGroupGrant, canManageTarget, ROLE_LABEL } from "@/lib/access";
 import { albumRoleOf, assertCan, blockedIds, forbidden, groupRoleIn, notFound } from "@/lib/access-check.server";
 import { listAll, syncAlbumTree } from "@/lib/access-fanout.server";
 import { displayName, emailsById, notify } from "@/lib/notify.server";
@@ -75,7 +75,7 @@ export const ensureAlbumAccess = createServerFn({ method: "POST" })
     const sr = context.getBase44().asServiceRole;
     const album = await sr.entities.Album.get(data.albumId).catch(() => null);
     if (!album) throw notFound();
-    if (album.created_by_id !== context.user.id && context.user.role !== "admin") throw forbidden();
+    if ((album.owner_id || album.created_by_id) !== context.user.id && context.user.role !== "admin") throw forbidden();
     if (!album.owner_id) await sr.entities.Album.update(album.id, { owner_id: album.created_by_id });
     await syncAlbumTree(sr, album.id);
     return { ok: true };
@@ -154,6 +154,12 @@ export const setShare = createServerFn({ method: "POST" })
     } else {
       if (data.principalId === context.user.id) throw forbidden();
       if ((await blockedIds(sr, context.user.id)).has(data.principalId)) throw forbidden("חסמת את המשתמש הזה");
+      // The target's current role matters as much as the new one: an admin never
+      // demotes another admin, and nobody re-ranks the owner.
+      const target = await albumRoleOf(sr, data.principalId, album.id);
+      if (target.role && !canManageTarget(role, target.role, data.role)) {
+        throw forbidden("רק המייסד יכול לשנות הרשאה של מנהל");
+      }
     }
 
     const ownerId = album.owner_id || album.created_by_id;
@@ -221,7 +227,9 @@ export const removeShare = createServerFn({ method: "POST" })
     const row = existing.items[0];
     if (!row) return { ok: true };
     // Removing an admin is the owner's call alone.
-    if (!canGrant(role, row.role)) throw forbidden("רק המייסד יכול להסיר מנהל");
+    if (data.principalType === "group" ? !canGrant(role, row.role) : !canManageTarget(role, row.role)) {
+      throw forbidden("רק המייסד יכול להסיר מנהל");
+    }
     await sr.entities.AlbumGrant.delete(row.id);
     await syncAlbumTree(sr, album.id);
     return { ok: true };
@@ -295,6 +303,10 @@ export const inviteByEmail = createServerFn({ method: "POST" })
     if (user) {
       if (user.id === context.user.id) throw forbidden();
       if ((await blockedIds(sr, context.user.id)).has(user.id)) throw forbidden("חסמת את המשתמש הזה");
+      const target = await albumRoleOf(sr, user.id, album.id);
+      if (target.role && !canManageTarget(role, target.role, data.role)) {
+        throw forbidden("רק המייסד יכול לשנות הרשאה של מנהל");
+      }
       await upsertGrant(sr, {
         albumId: album.id,
         principalType: "user",
@@ -307,7 +319,9 @@ export const inviteByEmail = createServerFn({ method: "POST" })
         left_ids: (album.left_ids || []).filter((id) => id !== user.id),
       });
       await syncAlbumTree(sr, album.id);
-      return { invited: false, userId: user.id };
+      // No id and no "registered" flag in the answer: the caller learns nothing about
+      // whether the address already had an account.
+      return { invited: true };
     }
 
     const existing = await sr.entities.PendingShare.filter(

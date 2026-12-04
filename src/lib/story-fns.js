@@ -2,11 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { displayName, notify } from "@/lib/notify.server";
+import { assertCan } from "@/lib/access-check.server";
 
 const forbidden = () => Object.assign(new Error("Forbidden"), { status: 403 });
 const isAdmin = (u) => u.role === "admin";
-const canWrite = (u) => isAdmin(u) || u.family_role === "contributor";
-const canEdit = (u, rec) => !!rec && (rec.created_by_id === u.id || isAdmin(u));
+// The storyteller is whoever the server stamped on it; older stories fall back to creator.
+export const authorOf = (rec) => rec?.author_id || rec?.created_by_id || null;
+const canEdit = (u, rec) => !!rec && (authorOf(rec) === u.id || isAdmin(u));
 const ids = z.array(z.string().max(64)).max(20);
 
 const storyInput = z.object({
@@ -46,12 +48,18 @@ export const createStory = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .inputValidator(storyInput)
   .handler(async ({ data, context }) => {
-    if (!canWrite(context.user)) throw forbidden();
     const base = context.getBase44();
-    const visibility = await visibilityFor(base, data.related_media_ids);
-    const story = await base.entities.Story.create({
+    const sr = base.asServiceRole;
+    // A story on an album is only possible for someone who may open that album.
+    if (data.album_id) await assertCan(sr, context.user, data.album_id, "view");
+    // A story can never point at photos this person may not see.
+    if (data.related_media_ids?.length) {
+      const readable = await base.entities.MediaItem.filter({ id: { $in: data.related_media_ids } }, { limit: 20 });
+      if (readable.items.length !== data.related_media_ids.length) throw forbidden();
+    }
+    const story = await sr.entities.Story.create({
       ...data,
-      ...visibility,
+      author_id: context.user.id,
       related_media_ids: data.related_media_ids || [],
       related_person_ids: data.related_person_ids || [],
     });
@@ -63,7 +71,7 @@ export const createStory = createServerFn({ method: "POST" })
         const media = (await sr.entities.MediaItem.filter({ id: { $in: data.related_media_ids } }, { limit: 20 })).items;
         const emails = new Map((await sr.entities.User.list()).map((u) => [u.id, (u.email || "").toLowerCase()]));
         const me = (context.user.email || "").toLowerCase();
-        const targets = [...new Set(media.map((m) => emails.get(m.created_by_id)).filter((e) => e && e !== me))];
+        const targets = [...new Set(media.map((m) => emails.get(m.uploader_id || m.created_by_id)).filter((e) => e && e !== me))];
         for (const email of targets) {
           await notify(sr, {
             email,
@@ -154,7 +162,7 @@ export const transcribeStory = createServerFn({ method: "POST" })
     if (story.audio_size_bytes && story.audio_size_bytes > 25 * 1024 * 1024) return { error: "too_large" };
     if (story.transcript && !data.force) return { transcript: story.transcript, skipped: true };
 
-    const { signed_url } = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: story.audio_file_uri, expires_in: 1800 });
+    const { signed_url } = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: story.audio_file_uri, expires_in: 900 });
     const transcript = await sr.integrations.Core.TranscribeAudio({ audio_url: signed_url });
     const text = typeof transcript === "string" ? transcript.slice(0, 20000) : "";
     await sr.entities.Story.update(story.id, { transcript: text });

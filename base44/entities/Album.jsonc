@@ -79,55 +79,33 @@
         "yellow",
         "red"
       ],
-      "default": "family"
+      "default": "family",
+      "description": "Legacy label kept for older records. Access is decided by viewer_ids only"
     },
     "allowed_emails": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Legacy share list, kept until the grant system replaces it"
+      "description": "Legacy field, no longer part of any access decision"
     },
     "allowed_circle_ids": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Legacy circle share, kept until the grant system replaces it"
+      "description": "Legacy field, no longer part of any access decision"
     },
     "effective_visibility": {
       "type": "string",
-      "enum": [
-        "family",
-        "selected",
-        "private"
-      ],
-      "enumColors": [
-        "green",
-        "yellow",
-        "red"
-      ],
-      "description": "Computed by the server from this album and its parent chain",
-      "rls": {
-        "update": {
-          "user_condition": {
-            "collaborator_role": "editor"
-          }
-        }
-      }
+      "description": "Legacy field, no longer part of any access decision"
     },
     "effective_viewers": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "rls": {
-        "update": {
-          "user_condition": {
-            "collaborator_role": "editor"
-          }
-        }
-      }
+      "description": "Legacy field, no longer part of any access decision"
     },
     "photo_count": {
       "type": "number",
@@ -144,42 +122,21 @@
     },
     "owner_id": {
       "type": "string",
-      "description": "The album's owner. Set by the server; created_by_id stays as the original creator",
-      "rls": {
-        "update": {
-          "user_condition": {
-            "collaborator_role": "editor"
-          }
-        }
-      }
+      "description": "The album's owner. Written by the server only"
     },
     "viewer_ids": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Everyone who may open the album, owner included. Maintained by the server's fan-out",
-      "rls": {
-        "update": {
-          "user_condition": {
-            "collaborator_role": "editor"
-          }
-        }
-      }
+      "description": "Everyone who may open the album, owner included. Written by the server's fan-out"
     },
     "left_ids": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "People who left the album. A group grant never pulls them back in",
-      "rls": {
-        "update": {
-          "user_condition": {
-            "collaborator_role": "editor"
-          }
-        }
-      }
+      "description": "People who left the album. A group grant never pulls them back in"
     }
   },
   "required": [
@@ -192,15 +149,6 @@
           "data.viewer_ids": "{{user.id}}"
         },
         {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "data.effective_visibility": "family"
-        },
-        {
-          "data.effective_viewers": "{{user.email}}"
-        },
-        {
           "user_condition": {
             "role": "admin"
           }
@@ -208,31 +156,19 @@
       ]
     },
     "create": {
-      "created_by_id": "{{user.id}}"
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "update": {
-      "$or": [
-        {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "delete": {
-      "$or": [
-        {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

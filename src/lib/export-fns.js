@@ -51,7 +51,7 @@ export const exportArchive = createServerFn({ method: "POST" })
       try {
         const uri = m.file_uri_original || m.file_uri_display;
         if (!uri) continue;
-        const { signed_url } = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: uri, expires_in: 1800 });
+        const { signed_url } = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: uri, expires_in: 900 });
         const res = await fetch(signed_url);
         if (!res.ok) continue;
         const buf = new Uint8Array(await res.arrayBuffer());
@@ -117,7 +117,7 @@ export const exportArchive = createServerFn({ method: "POST" })
     const uploaded = await sr.integrations.Core.UploadPrivateFile({
       file: new File([zip], `family-archive-part-${part}.zip`, { type: "application/zip" }),
     });
-    const { signed_url } = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: uploaded.file_uri, expires_in: 3600 });
+    const { signed_url } = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: uploaded.file_uri, expires_in: 900 });
 
     return {
       url: signed_url,

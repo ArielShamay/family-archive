@@ -6,6 +6,12 @@ export const ROLES = ["owner", "admin", "contributor", "viewer"];
 const RANK = { owner: 4, admin: 3, contributor: 2, viewer: 1 };
 
 export const rankOf = (role) => RANK[role] || 0;
+
+/**
+ * The person behind a photo. New photos carry uploader_id, written by the server;
+ * older ones fall back to created_by_id, which the uploader set themselves.
+ */
+export const uploaderOf = (item) => item?.uploader_id || item?.created_by_id || null;
 export const isRole = (role) => !!RANK[role];
 
 // Every action on an album, and the weakest role that may take it.
@@ -95,6 +101,18 @@ export function canGrant(actorRole, role) {
   if (actorRole === "owner") return role !== "owner";
   if (actorRole === "admin") return role === "contributor" || role === "viewer";
   return false;
+}
+
+/**
+ * May the actor change or remove this target's share? Both the new role and the
+ * target's current role have to be within reach: an admin never demotes another
+ * admin, and only the owner ever touches an admin.
+ */
+export function canManageTarget(actorRole, targetRole, nextRole) {
+  if (!isRole(targetRole) || targetRole === "owner") return false;
+  if (!canGrant(actorRole, targetRole)) return false;
+  if (nextRole !== undefined && !canGrant(actorRole, nextRole)) return false;
+  return true;
 }
 
 /** A short Hebrew label, used by the screens and by the notifications. */

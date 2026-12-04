@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { base44 } from "@/api/base44Client";
+import { deleteAlbum } from "@/lib/album-fns";
 import { refreshAlbums } from "@/lib/server-fns";
 import { optimistic, optimistically } from "@/lib/optimistic";
 import {
@@ -18,7 +18,7 @@ export default function DeleteAlbumDialog({ open, onOpenChange, album }) {
         qc,
         [["albums"], ["map"]],
         () => optimistic.remove(qc, [["albums"], ["map"]], album.id),
-        () => base44.entities.Album.delete(album.id),
+        () => deleteAlbum({ data: { id: album.id } }),
         "מחיקת האלבום נכשלה, הוא חזר לרשימה",
       );
     } catch {

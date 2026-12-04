@@ -8,7 +8,6 @@ import { useAuth } from "@/lib/AuthContext";
 import ProfileCard from "@/components/settings/ProfileCard";
 import MyPersonCard from "@/components/settings/MyPersonCard";
 import AiCapCard from "@/components/settings/AiCapCard";
-import CirclesSection from "@/components/sharing/CirclesSection";
 import ThemeCard from "@/components/settings/ThemeCard";
 import DeleteAccountRow from "@/components/settings/DeleteAccountRow";
 
@@ -27,7 +26,6 @@ function SettingsPage() {
       <ThemeCard />
       <DigestOptIn />
       <MyPersonCard />
-      <CirclesSection />
       <nav className="rounded-lg border bg-card divide-y overflow-hidden">
         <Link to="/tree" className={row}>
           <GitBranch className="h-5 w-5 text-primary" />

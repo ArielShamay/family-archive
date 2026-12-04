@@ -61,10 +61,15 @@ export const searchUsers = createServerFn({ method: "POST" })
       return { results, exactEmail: true };
     }
 
-    const needle = plain(query);
-    const handle = needle.replace(/^@/, "");
+    // The typed text is a literal prefix, never a pattern: ".." must match nothing.
+    const needle = plain(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const handle = plain(query).replace(/^@/, "");
     const [byName, byHandle] = await Promise.all([
-      sr.entities.UserProfile.filter({ search_name: { $regex: needle, $options: "i" }, discoverable: true }, { limit: 20 }),
+      // Anchored at a word start, so a search matches names that begin with what was typed.
+      sr.entities.UserProfile.filter(
+        { search_name: { $regex: `(^| )${needle}`, $options: "i" }, discoverable: true },
+        { limit: 20 },
+      ),
       sr.entities.UserProfile.filter({ handle }, { limit: 5 }),
     ]);
     const seen = new Set();

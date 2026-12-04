@@ -32,7 +32,7 @@ export default function ViewerInfoPanel({ item, album, canEditItem, tags = [], c
   useEffect(() => setCaption(item.caption || ""), [item.id, item.caption]);
 
   const names = [item.album_id, ...(item.extra_album_ids || [])].map((id) => albums?.find((a) => a.id === id)?.name).filter(Boolean);
-  const uploader = family?.find((m) => m.id === item.created_by_id);
+  const uploader = family?.find((m) => m.id === (item.uploader_id || item.created_by_id));
   const vis = item.effective_visibility || "private";
   const place = item.gps_lat != null ? `${item.gps_lat.toFixed(4)}, ${item.gps_lng.toFixed(4)} (מהמצלמה)` : album?.place_name;
 

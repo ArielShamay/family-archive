@@ -1,5 +1,5 @@
 // Shared server-side guards. Every server function that touches an album starts here.
-import { can, canGroup } from "@/lib/access";
+import { can, canGroup, rankOf } from "@/lib/access";
 import { listAll, syncAlbums } from "@/lib/access-fanout.server";
 
 // An album the caller may not open is "not found", never "forbidden": its existence is a secret.
@@ -82,8 +82,15 @@ export async function claimPendingShares(sr, user) {
       granted_by: row.invited_by,
       album_owner_id: album.owner_id || album.created_by_id,
     };
-    if (existing.items[0]) await sr.entities.AlbumGrant.update(existing.items[0].id, { role: row.role });
-    else await sr.entities.AlbumGrant.create(payload);
+    // A waiting share never lowers a permission the person already holds: it can only
+    // add one, or keep the stronger of the two.
+    const current = existing.items[0];
+    if (current) {
+      const keep = rankOf(current.role) >= rankOf(row.role) ? current.role : row.role;
+      await sr.entities.AlbumGrant.update(current.id, { role: keep });
+    } else {
+      await sr.entities.AlbumGrant.create(payload);
+    }
     await sr.entities.PendingShare.update(row.id, { status: "claimed" });
     albums.push(row.album_id);
   }

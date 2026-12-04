@@ -33,7 +33,7 @@ export const getBackdropPhotos = createServerFn({ method: "GET" })
     const photos = [];
     for (const pick of picks) {
       try {
-        const { signed_url } = await core.CreateFileSignedUrl({ file_uri: pick.uri, expires_in: 3600 });
+        const { signed_url } = await core.CreateFileSignedUrl({ file_uri: pick.uri, expires_in: 900 });
         photos.push({ id: pick.id, url: signed_url });
       } catch {
         /* one unreadable file must never empty the background */

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireUserRoute } from "@/lib/auth-middleware";
+import { safeFetch } from "@/lib/safe-fetch.server";
 
 const isAdmin = (u) => u.role === "admin";
 
@@ -42,7 +43,8 @@ export const Route = createFileRoute("/api/agent/story")({
         let audioSize;
         if (audioUrl) {
           try {
-            const res = await fetch(audioUrl);
+            // Only our own storage is fetched: a caller cannot aim the server at an internal host.
+            const res = await safeFetch(audioUrl);
             if (res.ok) {
               const type = res.headers.get("content-type") || "audio/ogg";
               const buf = await res.arrayBuffer();

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireUserRoute } from "@/lib/auth-middleware";
 import { applyMediaVisibility, recomputeTree, refreshStats } from "@/lib/archive.server";
+import { safeFetch } from "@/lib/safe-fetch.server";
 
 const isAdmin = (u) => u.role === "admin";
 
@@ -46,7 +47,8 @@ export const Route = createFileRoute("/api/agent/file-photos")({
         const skipped = [];
         for (const url of urls) {
           try {
-            const res = await fetch(url);
+            // Only our own storage is fetched: a caller cannot aim the server at an internal host.
+            const res = await safeFetch(url);
             if (!res.ok) {
               skipped.push(url);
               continue;

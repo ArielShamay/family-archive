@@ -28,7 +28,7 @@ function TrashPage() {
     queryKey: ["media", "trash", user?.id],
     queryFn: () =>
       base44.entities.MediaItem.filter(
-        { deleted_at: { $ne: null }, ...(isAdmin ? {} : { created_by_id: user.id }) },
+        { deleted_at: { $ne: null }, ...(isAdmin ? {} : { uploader_id: user.id }) },
         { sort: "-deleted_at", limit: 300 },
       ).then((p) => p.items),
     enabled: !!user,
