@@ -14,7 +14,7 @@ import SubAlbumRow from "@/components/albums/SubAlbumRow";
 import AlbumToolbar from "@/components/albums/AlbumToolbar";
 import AlbumPageSkeleton, { TimelineSkeleton } from "@/components/albums/AlbumPageSkeleton";
 import AlbumFormSheet from "@/components/albums/AlbumFormSheet";
-import SharingDialog from "@/components/albums/SharingDialog";
+import AlbumSharingSheet from "@/components/sharing/AlbumSharingSheet";
 import CoverPickerDialog, { setAlbumCover } from "@/components/albums/CoverPickerDialog";
 import DeleteAlbumDialog from "@/components/albums/DeleteAlbumDialog";
 import PhotoTimeline from "@/components/grid/PhotoTimeline";
@@ -224,7 +224,12 @@ function AlbumPage() {
       <UploadStartSheet open={dialog?.type === "upload"} onOpenChange={close} album={album} />
       <AlbumFormSheet open={dialog?.type === "edit"} onOpenChange={close} album={album} parent={parent} />
       <AlbumFormSheet open={dialog?.type === "sub"} onOpenChange={close} parent={album} />
-      <SharingDialog open={dialog?.type === "share"} onOpenChange={close} album={album} onSaved={afterChange} />
+      <AlbumSharingSheet
+        open={dialog?.type === "share"}
+        onOpenChange={close}
+        album={album}
+        onDelete={() => setDialog({ type: "delete" })}
+      />
       <AiAlbumSheet open={dialog?.type === "ai"} onOpenChange={close} album={album} onRan={afterChange} />
       <CoverPickerDialog open={dialog?.type === "cover"} onOpenChange={close} album={album} albumIds={ids} />
       <DeleteAlbumDialog open={dialog?.type === "delete"} onOpenChange={close} album={album} />

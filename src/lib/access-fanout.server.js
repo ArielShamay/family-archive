@@ -231,7 +231,14 @@ export async function syncGroup(sr, groupId, ctx) {
   return syncAlbums(sr, albumIds, ctx);
 }
 
-/** Rebuilds User.album_ids from AlbumAccess, which is the source of truth for reads. */
+// Roles that may put a photo into an album. A viewer is deliberately absent: being able
+// to open an album is not permission to write into it.
+const UPLOAD_ROLES = new Set(["owner", "admin", "contributor"]);
+
+/**
+ * Rebuilds User.album_ids and User.upload_album_ids from AlbumAccess, which is the source
+ * of truth for both reads and writes.
+ */
 export async function syncUsers(sr, userIds) {
   const ids = [...new Set(userIds)].filter(Boolean);
   if (!ids.length) return 0;
@@ -239,16 +246,22 @@ export async function syncUsers(sr, userIds) {
   for (const part of chunked(ids, 200)) {
     const rows = await listAll(sr.entities.AlbumAccess, { user_id: { $in: part } });
     const byUser = new Map();
+    const uploadByUser = new Map();
     for (const row of rows) {
       if (!byUser.has(row.user_id)) byUser.set(row.user_id, []);
       byUser.get(row.user_id).push(row.album_id);
+      if (!UPLOAD_ROLES.has(row.role)) continue;
+      if (!uploadByUser.has(row.user_id)) uploadByUser.set(row.user_id, []);
+      uploadByUser.get(row.user_id).push(row.album_id);
     }
     const users = await sr.entities.User.filter({ id: { $in: part } }, "-created_date", 200, 0);
     for (const user of users) {
       const next = [...new Set(byUser.get(user.id) || [])].sort();
+      const nextUpload = [...new Set(uploadByUser.get(user.id) || [])].sort();
       const current = [...(user.album_ids || [])].sort();
-      if (next.join() === current.join()) continue;
-      await sr.entities.User.update(user.id, { album_ids: next });
+      const currentUpload = [...(user.upload_album_ids || [])].sort();
+      if (next.join() === current.join() && nextUpload.join() === currentUpload.join()) continue;
+      await sr.entities.User.update(user.id, { album_ids: next, upload_album_ids: nextUpload });
       changed += 1;
     }
   }

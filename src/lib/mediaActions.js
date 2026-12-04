@@ -1,11 +1,13 @@
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { finalizeMedia, refreshAlbums } from "@/lib/server-fns";
+import { updateMediaMany } from "@/lib/media-fns";
 
 const albumsOf = (items) => [...new Set(items.map((m) => m.album_id).filter(Boolean))].slice(0, 20);
 
+// Photos are written only through the server, which checks the role on each one.
 async function bulk(updates) {
-  for (let i = 0; i < updates.length; i += 500) await base44.entities.MediaItem.bulkUpdate(updates.slice(i, i + 500));
+  for (let i = 0; i < updates.length; i += 200) await updateMediaMany({ data: { items: updates.slice(i, i + 200) } });
 }
 
 async function finalize(ids, alsoRefresh) {

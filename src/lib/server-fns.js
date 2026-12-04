@@ -683,7 +683,8 @@ export const requestDuplicateRemoval = createServerFn({ method: "POST" })
     const owner = users.find((u) => u.id === keep.created_by_id);
     if (!owner?.email) throw forbidden();
     const me = context.user.display_name || context.user.full_name || context.user.email;
-    await base.entities.Notification.create({
+    // Sent for someone else, so it goes through the server, not the caller's own write rule.
+    await base.asServiceRole.entities.Notification.create({
       user_email: owner.email.toLowerCase(),
       actor_name: me,
       type: "duplicate_request",

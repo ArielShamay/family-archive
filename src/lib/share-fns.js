@@ -48,7 +48,20 @@ async function labelOf(sr, viewerId, grant, cache) {
     cache.set(grant.principal_id, { group, count: rows.length, mine });
   }
   const { group, count, mine } = cache.get(grant.principal_id);
-  return { kind: "group", id: grant.principal_id, name: mine ? group.name : "קבוצה משותפת", count, mine };
+  if (mine) {
+    const rows = await listAll(sr.entities.GroupMember, { group_id: group.id });
+    const profiles = await listAll(sr.entities.UserProfile, { user_id: { $in: rows.map((r) => r.user_id) } });
+    const nameOf = new Map(profiles.map((p) => [p.user_id, p.display_name || ""]));
+    return {
+      kind: "group",
+      id: grant.principal_id,
+      name: group.name,
+      count,
+      mine,
+      members: rows.map((row) => nameOf.get(row.user_id) || "").filter(Boolean),
+    };
+  }
+  return { kind: "group", id: grant.principal_id, name: "קבוצה משותפת", count, mine };
 }
 
 /**
@@ -85,6 +98,29 @@ export const listShares = createServerFn({ method: "POST" })
         ...(await labelOf(sr, context.user.id, grant, cache)),
       });
     }
+    // Everyone the album reaches, with where their permission comes from: a direct share
+    // or a group. This is the list the sheet shows, so nobody wonders why they are in it.
+    const access = await listAll(sr.entities.AlbumAccess, { album_id: album.id });
+    const direct = new Map(grants.filter((g) => g.principal_type === "user").map((g) => [g.principal_id, g.role]));
+    const viaGroup = new Map();
+    for (const grant of grants.filter((g) => g.principal_type === "group")) {
+      const rows = await listAll(sr.entities.GroupMember, { group_id: grant.principal_id });
+      const group = await sr.entities.Group.get(grant.principal_id).catch(() => null);
+      for (const row of rows) if (!viaGroup.has(row.user_id)) viaGroup.set(row.user_id, group?.name || "קבוצה");
+    }
+    const peopleProfiles = access.length
+      ? await listAll(sr.entities.UserProfile, { user_id: { $in: access.map((row) => row.user_id) } })
+      : [];
+    const profileOf = new Map(peopleProfiles.map((p) => [p.user_id, p]));
+    const people = access
+      .map((row) => ({
+        id: row.user_id,
+        role: row.role,
+        name: profileOf.get(row.user_id)?.display_name || "",
+        source: direct.has(row.user_id) ? "direct" : viaGroup.get(row.user_id) || "",
+      }))
+      .sort((a, b) => (a.role === "owner" ? -1 : b.role === "owner" ? 1 : a.name.localeCompare(b.name, "he")));
+
     const pending = await listAll(sr.entities.PendingShare, { album_id: album.id, status: "pending" });
     const ownerId = album.owner_id || album.created_by_id;
     const ownerProfiles = await listAll(sr.entities.UserProfile, { user_id: ownerId });
@@ -93,6 +129,7 @@ export const listShares = createServerFn({ method: "POST" })
       myRole: role,
       owner: { id: ownerId, name: ownerProfiles[0]?.display_name || "" },
       shares,
+      people,
       pending: pending.map((row) => ({ id: row.id, email: row.email, role: row.role })),
     };
   });

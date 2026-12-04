@@ -144,21 +144,42 @@
     },
     "owner_id": {
       "type": "string",
-      "description": "The album's owner. Set by the server; created_by_id stays as the original creator"
+      "description": "The album's owner. Set by the server; created_by_id stays as the original creator",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "viewer_ids": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Everyone who may open the album, owner included. Maintained by the server's fan-out"
+      "description": "Everyone who may open the album, owner included. Maintained by the server's fan-out",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "left_ids": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "People who left the album. A group grant never pulls them back in"
+      "description": "People who left the album. A group grant never pulls them back in",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     }
   },
   "required": [

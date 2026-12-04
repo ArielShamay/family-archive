@@ -38,7 +38,21 @@
       "items": {
         "type": "string"
       },
-      "description": "Albums this person may open. Written only by the server's fan-out",
+      "description": "Albums this person may open, viewers included. Written only by the server's fan-out",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "upload_album_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Albums this person may upload to: only where their role is contributor, admin or owner. Written only by the server's fan-out",
       "rls": {
         "update": {
           "user_condition": {

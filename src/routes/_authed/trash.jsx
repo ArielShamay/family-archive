@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { restore } from "@/lib/mediaActions";
+import { deleteMediaForever } from "@/lib/media-fns";
 import TrashItem from "@/components/trash/TrashItem";
 import EmptyState from "@/components/common/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,7 +44,7 @@ function TrashPage() {
     reload();
   }
   async function deleteForever() {
-    await base44.entities.MediaItem.delete(deleting.id);
+    await deleteMediaForever({ data: { ids: [deleting.id] } });
     toast("התמונה נמחקה לצמיתות");
     setDeleting(null);
     reload();

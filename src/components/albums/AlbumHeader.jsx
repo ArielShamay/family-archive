@@ -67,11 +67,9 @@ export default function AlbumHeader({ album, parent, canAdd, canManage, onAction
               <FolderPlus />תת-אלבום חדש
             </Button>
           )}
-          {canManage && (
-            <Button variant="ghost" className={glassBtn} onClick={() => onAction("share")}>
-              <Users />שיתוף ופרטיות
-            </Button>
-          )}
+          <Button variant="ghost" className={glassBtn} onClick={() => onAction("share")}>
+            <Users />שיתוף
+          </Button>
           {canManage && (
             <DropdownMenu dir="rtl">
               <DropdownMenuTrigger asChild>

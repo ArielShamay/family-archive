@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { ClientOnly, Link } from "@tanstack/react-router";
 import { Calendar, Folder, Lock, MapPin, Upload, UserRoundPlus, Users, X } from "lucide-react";
 import { motion } from "framer-motion";
-import { base44 } from "@/api/base44Client";
+import { updateMediaMany } from "@/lib/media-fns";
 import { useAllAlbums, useFamily } from "@/lib/queries";
 import { fullDate, SOURCE_LABEL, VIS_LABEL } from "@/lib/format";
 import AiSuggestionCard from "@/components/ai/AiSuggestionCard";
@@ -38,7 +38,7 @@ export default function ViewerInfoPanel({ item, album, canEditItem, tags = [], c
 
   async function save() {
     setSaving(true);
-    await base44.entities.MediaItem.update(item.id, { caption });
+    await updateMediaMany({ data: { items: [{ id: item.id, caption }] } });
     onPatched({ caption });
     setSaving(false);
   }
