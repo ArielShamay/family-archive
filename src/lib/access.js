@@ -104,3 +104,67 @@ export const ROLE_LABEL = {
   contributor: "משתתף",
   viewer: "צופה",
 };
+
+// ---------- Groups ----------
+// A group is shared, not private: every member sees its name and its whole member list.
+// Its roles decide who may change it, never who may see it.
+
+export const GROUP_ROLES = ["owner", "admin", "member"];
+
+const GROUP_RANK = { owner: 3, admin: 2, member: 1 };
+
+export const groupRankOf = (role) => GROUP_RANK[role] || 0;
+export const isGroupRole = (role) => !!GROUP_RANK[role];
+
+// The weakest group role that may take each action.
+export const GROUP_ACTION_ROLE = {
+  view: "member",
+  addMember: "admin",
+  removeMember: "admin", // an admin removes plain members; an owner removes admins too
+  editGroup: "admin", // name, emoji, icon
+  setMemberRole: "owner",
+  deleteGroup: "owner",
+  shareWithGroup: "admin", // hand the group an album
+  leaveGroup: "member", // the founder can never leave
+};
+
+export const GROUP_ACTIONS = Object.keys(GROUP_ACTION_ROLE);
+
+/**
+ * The role a person holds in one group: the founder is always the owner,
+ * everyone else holds what their membership row says.
+ */
+export function groupRoleOf({ group, memberships = [], userId } = {}) {
+  if (!userId || !group) return null;
+  if ((group.owner_id || group.created_by_id) === userId) return "owner";
+  const row = memberships.find((m) => m.user_id === userId);
+  return row ? row.role || "member" : null;
+}
+
+/**
+ * May this group role take this action? `ctx.targetRole` is the role of the person
+ * being removed or re-ranked: an admin never touches another admin, and nobody
+ * touches the founder.
+ */
+export function canGroup(role, action, ctx = {}) {
+  if (!role || !isGroupRole(role)) return false;
+  if (action === "leaveGroup") return role !== "owner";
+  if (action === "removeMember" || action === "setMemberRole") {
+    if (action === "setMemberRole" && role !== "owner") return false;
+    const target = ctx.targetRole;
+    if (!isGroupRole(target) || target === "owner") return false;
+    return role === "owner" || groupRankOf(role) > groupRankOf(target);
+  }
+  const needed = GROUP_ACTION_ROLE[action];
+  if (!needed) return false;
+  return groupRankOf(role) >= groupRankOf(needed);
+}
+
+/** Only the founder or an admin of a group may give that group an album. */
+export const canGroupGrant = (groupRole) => groupRole === "owner" || groupRole === "admin";
+
+export const GROUP_ROLE_LABEL = {
+  owner: "מייסד",
+  admin: "מנהל",
+  member: "חבר",
+};

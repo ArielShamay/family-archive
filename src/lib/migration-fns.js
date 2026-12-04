@@ -121,31 +121,46 @@ export const runMigration = createServerFn({ method: "POST" })
       ? existingViewers || (await sr.entities.Group.create({ name: VIEWERS, owner_id: admin.id, member_count: 0 }))
       : null;
 
-    // 3. Membership, once per person.
-    const existingMembers = new Set((await listAll(sr.entities.GroupMember, {})).map((m) => `${m.group_id}|${m.user_id}`));
+    // 3. Membership, once per person. The admin founds both groups.
+    const existingRows = await listAll(sr.entities.GroupMember, {});
+    const existingMembers = new Set(existingRows.map((m) => `${m.group_id}|${m.user_id}`));
     const rows = [];
     for (const user of users) {
       const target = user.family_role === "viewer" ? viewerGroup?.id : familyGroup.id;
       if (!target) continue;
       if (existingMembers.has(`${target}|${user.id}`)) continue;
-      rows.push({ group_id: target, user_id: user.id, user_email: (user.email || "").toLowerCase() });
+      rows.push({
+        group_id: target,
+        user_id: user.id,
+        user_email: (user.email || "").toLowerCase(),
+        role: user.id === admin.id ? "owner" : "member",
+      });
     }
     if (rows.length) await sr.entities.GroupMember.bulkCreate(rows);
-    await sr.entities.Group.update(familyGroup.id, {
-      member_count: users.filter((u) => u.family_role !== "viewer").length,
-    });
-    if (viewerGroup) {
-      await sr.entities.Group.update(viewerGroup.id, { member_count: users.filter((u) => u.family_role === "viewer").length });
+
+    // 4. member_ids and roles on every row, so the group's read rules work from the first minute.
+    for (const groupId of [familyGroup.id, viewerGroup?.id].filter(Boolean)) {
+      const fresh = await listAll(sr.entities.GroupMember, { group_id: groupId });
+      const memberIds = [...new Set(fresh.map((row) => row.user_id))].sort();
+      const patch = fresh
+        .filter((row) => (row.member_ids || []).join() !== memberIds.join() || !row.role)
+        .map((row) => ({
+          id: row.id,
+          member_ids: memberIds,
+          role: row.role || (row.user_id === admin.id ? "owner" : "member"),
+        }));
+      if (patch.length) await sr.entities.GroupMember.bulkUpdate(patch);
+      await sr.entities.Group.update(groupId, { member_ids: memberIds, member_count: memberIds.length });
     }
 
-    // 4. Owners on today's albums.
+    // 5. Owners on today's albums.
     const touched = [];
     for (const album of needs.owner) {
       await sr.entities.Album.update(album.id, { owner_id: album.created_by_id || admin.id });
       touched.push(album.id);
     }
 
-    // 5. Grants that keep the old visibility exactly as it was.
+    // 6. Grants that keep the old visibility exactly as it was.
     const existingGrants = new Set(
       (await listAll(sr.entities.AlbumGrant, {})).map((g) => `${g.album_id}|${g.principal_type}|${g.principal_id}`),
     );
@@ -168,7 +183,7 @@ export const runMigration = createServerFn({ method: "POST" })
     }
     for (let i = 0; i < grantRows.length; i += 500) await sr.entities.AlbumGrant.bulkCreate(grantRows.slice(i, i + 500));
 
-    // 6. Compute the access tables from what was just written.
+    // 7. Compute the access tables from what was just written.
     await rebuild(sr);
     const check = await report(sr);
     return {

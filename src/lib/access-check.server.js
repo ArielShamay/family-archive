@@ -1,5 +1,5 @@
 // Shared server-side guards. Every server function that touches an album starts here.
-import { can } from "@/lib/access";
+import { can, canGroup } from "@/lib/access";
 import { listAll, syncAlbums } from "@/lib/access-fanout.server";
 
 // An album the caller may not open is "not found", never "forbidden": its existence is a secret.
@@ -24,6 +24,26 @@ export async function assertCan(sr, user, albumId, action, ctx = {}) {
   if (!album || !role) throw notFound();
   if (!can(role, action, ctx)) throw forbidden();
   return { album, role };
+}
+
+/** The caller's role in one group, from its membership row. The founder is always the owner. */
+export async function groupRoleIn(sr, userId, groupId) {
+  const group = await sr.entities.Group.get(groupId).catch(() => null);
+  if (!group) return { group: null, role: null };
+  if ((group.owner_id || group.created_by_id) === userId) return { group, role: "owner" };
+  const row = await sr.entities.GroupMember.filter({ group_id: groupId, user_id: userId }, { limit: 1 });
+  const found = row.items[0];
+  if (found) return { group, role: found.role || "member" };
+  // A membership written before roles existed still lets its person in.
+  return { group, role: (group.member_ids || []).includes(userId) ? "member" : null };
+}
+
+/** Everything a server function needs before changing a group. 404 without a role. */
+export async function assertGroupCan(sr, user, groupId, action, ctx = {}) {
+  const { group, role } = await groupRoleIn(sr, user.id, groupId);
+  if (!group || !role) throw notFound();
+  if (!canGroup(role, action, ctx)) throw forbidden();
+  return { group, role };
 }
 
 /** Ids this person blocked, and ids that blocked them. Both directions close the door. */

@@ -18,6 +18,13 @@
     "owner_id": {
       "type": "string",
       "description": "Set by the server; mirrors created_by_id so ownership survives a transfer"
+    },
+    "member_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Everyone in the group, owner included. Written only by the server; the read rule reads it"
     }
   },
   "required": [
@@ -26,6 +33,9 @@
   "rls": {
     "read": {
       "$or": [
+        {
+          "data.member_ids": "{{user.id}}"
+        },
         {
           "created_by_id": "{{user.id}}"
         },

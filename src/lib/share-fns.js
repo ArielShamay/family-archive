@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { can, canGrant, ROLE_LABEL } from "@/lib/access";
-import { albumRoleOf, assertCan, blockedIds, forbidden, notFound } from "@/lib/access-check.server";
+import { can, canGrant, canGroupGrant, ROLE_LABEL } from "@/lib/access";
+import { albumRoleOf, assertCan, blockedIds, forbidden, groupRoleIn, notFound } from "@/lib/access-check.server";
 import { listAll, syncAlbumTree } from "@/lib/access-fanout.server";
-import { displayName, notify } from "@/lib/notify.server";
+import { displayName, emailsById, notify } from "@/lib/notify.server";
 
 const roleEnum = z.enum(["admin", "contributor", "viewer"]);
 const principalEnum = z.enum(["user", "group"]);
@@ -41,12 +41,13 @@ async function labelOf(sr, viewerId, grant, cache) {
     };
   }
   if (!cache.has(grant.principal_id)) {
-    cache.set(grant.principal_id, await sr.entities.Group.get(grant.principal_id).catch(() => null));
+    const group = await sr.entities.Group.get(grant.principal_id).catch(() => null);
+    const rows = group ? await listAll(sr.entities.GroupMember, { group_id: group.id }) : [];
+    // A member sees the group's name and who is in it; anyone else sees only its size.
+    const mine = rows.some((row) => row.user_id === viewerId);
+    cache.set(grant.principal_id, { group, count: rows.length, mine });
   }
-  const group = cache.get(grant.principal_id);
-  const mine = !!group && group.created_by_id === viewerId;
-  const count = (await listAll(sr.entities.GroupMember, { group_id: grant.principal_id })).length;
-  // Someone else's group is never named: only its size, so circles never leak into each other.
+  const { group, count, mine } = cache.get(grant.principal_id);
   return { kind: "group", id: grant.principal_id, name: mine ? group.name : "קבוצה משותפת", count, mine };
 }
 
@@ -106,9 +107,13 @@ export const setShare = createServerFn({ method: "POST" })
     const { album, role } = await assertCan(sr, context.user, data.albumId, "manageSharing");
     if (!canGrant(role, data.role)) throw forbidden("אין לך הרשאה לתת את התפקיד הזה");
 
+    let sharedGroup = null;
     if (data.principalType === "group") {
-      const group = await sr.entities.Group.get(data.principalId).catch(() => null);
-      if (!group || group.created_by_id !== context.user.id) throw forbidden("אפשר לשתף רק עם קבוצה שלך");
+      // Two keys turn at once: a say in the album, and a say in the group.
+      const { group, role: groupRole } = await groupRoleIn(sr, context.user.id, data.principalId);
+      if (!group) throw notFound();
+      if (!canGroupGrant(groupRole)) throw forbidden("רק מייסד או מנהל הקבוצה יכול לשתף אותה");
+      sharedGroup = group;
     } else {
       if (data.principalId === context.user.id) throw forbidden();
       if ((await blockedIds(sr, context.user.id)).has(data.principalId)) throw forbidden("חסמת את המשתמש הזה");
@@ -133,15 +138,32 @@ export const setShare = createServerFn({ method: "POST" })
 
     await syncAlbumTree(sr, album.id);
 
+    const actor = displayName(context.user);
     if (data.principalType === "user") {
       const users = await sr.entities.User.filter({ id: data.principalId }, "-created_date", 1, 0);
       const email = (users[0]?.email || "").toLowerCase();
       if (email) {
         await notify(sr, {
           email,
-          actor: displayName(context.user),
+          actor,
           type: "album_shared",
           message: `שיתפו איתך את האלבום "${album.name}" בתפקיד ${ROLE_LABEL[data.role]}`,
+          albumId: album.id,
+        }).catch(() => {});
+      }
+    } else if (sharedGroup) {
+      // A group share names the group, so each member knows why the album appeared.
+      const members = (await listAll(sr.entities.GroupMember, { group_id: sharedGroup.id })).slice(0, 100);
+      const emailOf = await emailsById(sr);
+      const me = (context.user.email || "").toLowerCase();
+      for (const row of members) {
+        const email = emailOf.get(row.user_id);
+        if (!email || email === me) continue;
+        await notify(sr, {
+          email,
+          actor,
+          type: "album_shared",
+          message: `האלבום "${album.name}" שותף עם "${sharedGroup.name}" בתפקיד ${ROLE_LABEL[data.role]}`,
           albumId: album.id,
         }).catch(() => {});
       }

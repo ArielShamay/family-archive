@@ -29,7 +29,8 @@ export const getSignedUrls = createServerFn({ method: "POST" })
             : data.variant === "display" ? m.file_uri_display || m.file_uri_original
             : m.file_uri_thumb || m.file_uri_display || m.file_uri_original;
           if (!uri) return;
-          const r = await core.CreateFileSignedUrl({ file_uri: uri, expires_in: 3600 });
+          // Fifteen minutes: the browser renews each link quietly before it runs out.
+          const r = await core.CreateFileSignedUrl({ file_uri: uri, expires_in: 900 });
           urls[m.id] = r.signed_url;
         }),
       );

@@ -11,6 +11,28 @@
     "user_email": {
       "type": "string",
       "description": "Lowercased email, kept so an invitation can be matched before the person registers"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "admin",
+        "member"
+      ],
+      "enumColors": [
+        "purple",
+        "red",
+        "gray"
+      ],
+      "default": "member",
+      "description": "Set by the server; the founder's row is always owner"
+    },
+    "member_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Denormalized copy of the group's member ids, written by the server, so the read rule needs no join"
     }
   },
   "required": [
@@ -19,9 +41,16 @@
   ],
   "rls": {
     "read": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "data.member_ids": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     },
     "create": {
       "user_condition": {

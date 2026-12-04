@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { can, canGrant, effectiveRole, highestRole, roleOnAlbum } from "../src/lib/access.js";
+import {
+  can,
+  canGrant,
+  canGroup,
+  canGroupGrant,
+  effectiveRole,
+  groupRoleOf,
+  highestRole,
+  isGroupRole,
+  GROUP_ROLE_LABEL,
+  roleOnAlbum,
+} from "../src/lib/access.js";
 
 const G = (principal_type, principal_id, role) => ({ principal_type, principal_id, role });
 
@@ -96,4 +107,62 @@ test("a contributor who left cannot delete their own photo any more", () => {
 
 test("an unknown action is refused", () => {
   assert.equal(can("owner", "fly"), false);
+});
+
+// ---------- Groups ----------
+
+test("the founder owns the group, a membership row carries the rest", () => {
+  const group = { owner_id: "me", created_by_id: "me" };
+  assert.equal(groupRoleOf({ group, memberships: [], userId: "me" }), "owner");
+  assert.equal(groupRoleOf({ group, memberships: [{ user_id: "b", role: "admin" }], userId: "b" }), "admin");
+  assert.equal(groupRoleOf({ group, memberships: [{ user_id: "c" }], userId: "c" }), "member");
+  assert.equal(groupRoleOf({ group, memberships: [], userId: "x" }), null);
+  assert.equal(groupRoleOf({ group, memberships: [], userId: null }), null);
+});
+
+test("a plain member sees the group and may leave, and changes nothing", () => {
+  assert.equal(canGroup("member", "view"), true);
+  assert.equal(canGroup("member", "leaveGroup"), true);
+  assert.equal(canGroup("member", "addMember"), false);
+  assert.equal(canGroup("member", "editGroup"), false);
+  assert.equal(canGroup("member", "removeMember", { targetRole: "member" }), false);
+  assert.equal(canGroup("member", "deleteGroup"), false);
+  assert.equal(canGroup("member", "shareWithGroup"), false);
+});
+
+test("a group admin edits the group and adds members, but never ranks or removes an admin", () => {
+  assert.equal(canGroup("admin", "editGroup"), true);
+  assert.equal(canGroup("admin", "addMember"), true);
+  assert.equal(canGroup("admin", "shareWithGroup"), true);
+  assert.equal(canGroup("admin", "leaveGroup"), true);
+  assert.equal(canGroup("admin", "removeMember", { targetRole: "member" }), true);
+  assert.equal(canGroup("admin", "removeMember", { targetRole: "admin" }), false);
+  assert.equal(canGroup("admin", "removeMember", { targetRole: "owner" }), false);
+  assert.equal(canGroup("admin", "setMemberRole", { targetRole: "member" }), false);
+  assert.equal(canGroup("admin", "deleteGroup"), false);
+});
+
+test("the founder ranks people, removes anyone, and never leaves", () => {
+  assert.equal(canGroup("owner", "setMemberRole", { targetRole: "member" }), true);
+  assert.equal(canGroup("owner", "setMemberRole", { targetRole: "admin" }), true);
+  assert.equal(canGroup("owner", "removeMember", { targetRole: "admin" }), true);
+  assert.equal(canGroup("owner", "removeMember", { targetRole: "owner" }), false);
+  assert.equal(canGroup("owner", "setMemberRole", { targetRole: "owner" }), false);
+  assert.equal(canGroup("owner", "deleteGroup"), true);
+  assert.equal(canGroup("owner", "leaveGroup"), false);
+});
+
+test("no group role, or an unknown action, does nothing", () => {
+  assert.equal(canGroup(null, "view"), false);
+  assert.equal(canGroup("owner", "fly"), false);
+  assert.equal(isGroupRole("member"), true);
+  assert.equal(isGroupRole("contributor"), false);
+  assert.equal(GROUP_ROLE_LABEL.member, "חבר");
+});
+
+test("only the founder or an admin of the group may give it an album", () => {
+  assert.equal(canGroupGrant("owner"), true);
+  assert.equal(canGroupGrant("admin"), true);
+  assert.equal(canGroupGrant("member"), false);
+  assert.equal(canGroupGrant(null), false);
 });

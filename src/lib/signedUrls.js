@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { getSignedUrls } from "@/lib/server-fns";
 
-// Batches every signed-link request made in the same moment into one server call,
-// and keeps links for 55 minutes (they are valid for 60).
-const TTL = 55 * 60 * 1000;
+// A link lives 15 minutes on the server. The browser throws its copy away after 12 and
+// asks for a new one in the background, so a picture that stays on screen never breaks.
+const TTL = 12 * 60 * 1000;
+const RENEW_AHEAD = 60 * 1000;
+
 const cache = new Map();
 const inflight = new Map();
 let queue = [];
@@ -11,16 +13,21 @@ let timer = null;
 
 const keyOf = (id, variant) => `${variant}:${id}`;
 
+/** The cached link, unless it is close enough to its end to be replaced now. */
+function fresh(key) {
+  const hit = cache.get(key);
+  return hit && hit.exp - Date.now() > RENEW_AHEAD ? hit.url : null;
+}
+
 export function peekSignedUrl(id, variant = "thumb") {
-  const hit = cache.get(keyOf(id, variant));
-  return hit && hit.exp > Date.now() ? hit.url : null;
+  return id ? fresh(keyOf(id, variant)) : null;
 }
 
 export function getSignedUrl(id, variant = "thumb") {
   if (!id) return Promise.resolve(null);
-  const hit = peekSignedUrl(id, variant);
-  if (hit) return Promise.resolve(hit);
   const key = keyOf(id, variant);
+  const hit = fresh(key);
+  if (hit) return Promise.resolve(hit);
   if (!inflight.has(key)) {
     inflight.set(key, new Promise((resolve) => queue.push({ id, variant, key, resolve })));
     if (!timer) timer = setTimeout(flush, 30);
@@ -53,13 +60,30 @@ function flush() {
 export function useSignedUrl(id, variant = "thumb") {
   const [url, setUrl] = useState(() => (id ? peekSignedUrl(id, variant) : null));
   useEffect(() => {
-    if (!id) return setUrl(null);
+    if (!id) {
+      setUrl(null);
+      return undefined;
+    }
     let alive = true;
-    const hit = peekSignedUrl(id, variant);
-    if (hit) setUrl(hit);
-    else getSignedUrl(id, variant).then((u) => alive && setUrl(u));
+    // A stale link is replaced only once the new one has arrived, so nothing flickers.
+    const load = () => {
+      const hit = peekSignedUrl(id, variant);
+      if (hit) return setUrl(hit);
+      getSignedUrl(id, variant).then((next) => {
+        if (alive && next) setUrl(next);
+      });
+    };
+    load();
+    const tick = setInterval(load, TTL);
+    // A phone that slept through the renewal gets a fresh link the moment it wakes.
+    const onVisible = () => {
+      if (!document.hidden) load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
+      clearInterval(tick);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [id, variant]);
   return url;
