@@ -16,13 +16,15 @@
         "duplicate_request",
         "new_photos",
         "story_added",
-        "ai_ready"
+        "ai_ready",
+        "album_shared"
       ],
       "enumColors": [
         "blue",
         "green",
         "pink",
-        "purple"
+        "purple",
+        "yellow"
       ],
       "default": "new_photos"
     },

@@ -1,0 +1,65 @@
+{
+  "name": "AlbumAccess",
+  "type": "object",
+  "properties": {
+    "album_id": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "admin",
+        "contributor",
+        "viewer"
+      ],
+      "enumColors": [
+        "purple",
+        "red",
+        "green",
+        "gray"
+      ]
+    },
+    "owner_id": {
+      "type": "string",
+      "description": "The album's owner, denormalized for fast checks"
+    }
+  },
+  "required": [
+    "album_id",
+    "user_id",
+    "role"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

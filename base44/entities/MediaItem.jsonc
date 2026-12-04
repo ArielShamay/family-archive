@@ -274,6 +274,16 @@
     "read": {
       "$or": [
         {
+          "data.album_id": {
+            "$in": "{{user.data.album_ids}}"
+          }
+        },
+        {
+          "data.extra_album_ids": {
+            "$in": "{{user.data.album_ids}}"
+          }
+        },
+        {
           "created_by_id": "{{user.id}}"
         },
         {
@@ -290,15 +300,13 @@
       ]
     },
     "create": {
-      "$or": [
+      "$and": [
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "created_by_id": "{{user.id}}"
         },
         {
-          "user_condition": {
-            "data.family_role": "contributor"
+          "data.album_id": {
+            "$in": "{{user.data.album_ids}}"
           }
         }
       ]

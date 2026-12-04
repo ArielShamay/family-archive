@@ -86,14 +86,14 @@
       "items": {
         "type": "string"
       },
-      "description": "Resolved emails of everyone who may see it"
+      "description": "Legacy share list, kept until the grant system replaces it"
     },
     "allowed_circle_ids": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Circles used in the share, kept so a circle change can be applied later"
+      "description": "Legacy circle share, kept until the grant system replaces it"
     },
     "effective_visibility": {
       "type": "string",
@@ -141,6 +141,24 @@
       "type": "boolean",
       "default": false,
       "description": "Analyze this album's photos with AI (costs credits)"
+    },
+    "owner_id": {
+      "type": "string",
+      "description": "The album's owner. Set by the server; created_by_id stays as the original creator"
+    },
+    "viewer_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Everyone who may open the album, owner included. Maintained by the server's fan-out"
+    },
+    "left_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "People who left the album. A group grant never pulls them back in"
     }
   },
   "required": [
@@ -149,6 +167,9 @@
   "rls": {
     "read": {
       "$or": [
+        {
+          "data.viewer_ids": "{{user.id}}"
+        },
         {
           "created_by_id": "{{user.id}}"
         },
@@ -166,18 +187,7 @@
       ]
     },
     "create": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "user_condition": {
-            "data.family_role": "contributor"
-          }
-        }
-      ]
+      "created_by_id": "{{user.id}}"
     },
     "update": {
       "$or": [

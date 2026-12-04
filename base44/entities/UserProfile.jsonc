@@ -1,0 +1,55 @@
+{
+  "name": "UserProfile",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "description": "The app user this card belongs to. Never exposed to anyone but its owner and the server."
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "avatar_uri": {
+      "type": "string",
+      "description": "Private file uri of the avatar"
+    },
+    "handle": {
+      "type": "string",
+      "description": "Lowercase handle, unique. Used to find a person without their email"
+    },
+    "search_name": {
+      "type": "string",
+      "description": "Normalized name for search: lowercase, no niqqud, single spaces"
+    },
+    "discoverable": {
+      "type": "boolean",
+      "default": true,
+      "description": "May be found by name or handle. An exact full email always finds the card"
+    }
+  },
+  "required": [
+    "user_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

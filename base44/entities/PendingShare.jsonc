@@ -1,0 +1,70 @@
+{
+  "name": "PendingShare",
+  "type": "object",
+  "properties": {
+    "album_id": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string",
+      "description": "Lowercased address the share waits for"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "contributor",
+        "viewer"
+      ],
+      "enumColors": [
+        "red",
+        "green",
+        "gray"
+      ]
+    },
+    "invited_by": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "claimed",
+        "cancelled"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "default": "pending"
+    }
+  },
+  "required": [
+    "album_id",
+    "email",
+    "role"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

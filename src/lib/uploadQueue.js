@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { checkDuplicates, finalizeMedia } from "@/lib/server-fns";
+import { createMedia } from "@/lib/media-fns";
 import { hashFile, processImage, videoPoster } from "@/lib/mediaProcessor";
 import { wallClockISO } from "@/lib/format";
 
@@ -190,17 +191,31 @@ async function runTask(id) {
       const original = await upload(file);
       const display = meta.display ? await upload(meta.display, `display.${ext}`) : original;
       const thumb = meta.thumb ? await upload(meta.thumb, `thumb.${ext}`) : null;
-      const rec = await base44.entities.MediaItem.create({
-        album_id: t.albumId, extra_album_ids: [], deleted_at: null,
-        file_uri_original: original, file_uri_display: display, file_uri_thumb: thumb,
-        thumbhash: meta.thumbhash || null, width: meta.width || null, height: meta.height || null,
-        mime_type: file.type || "application/octet-stream", size_bytes: file.size, is_video: t.isVideo,
-        original_name: file.name, sha256: t.sha, dhash: meta.dhash || null,
-        taken_at: meta.taken_at, taken_at_source: meta.taken_at_source,
-        gps_lat: meta.gps_lat ?? null, gps_lng: meta.gps_lng ?? null,
-        // Where the photo was taken: EXIF wins, because it is the place the camera stood.
-        ...locationFields(meta, t.geo),
-        visibility: t.privateOnly ? "private" : "inherit",
+      // Through the server: it checks that this person may add to the album, then creates
+      // the record as them, so the uploader stays the real uploader.
+      const rec = await createMedia({
+        data: {
+          albumId: t.albumId,
+          file_uri_original: original,
+          file_uri_display: display,
+          file_uri_thumb: thumb || undefined,
+          thumbhash: meta.thumbhash || undefined,
+          width: meta.width || undefined,
+          height: meta.height || undefined,
+          mime_type: file.type || "application/octet-stream",
+          size_bytes: file.size,
+          is_video: t.isVideo,
+          original_name: file.name,
+          sha256: t.sha,
+          dhash: meta.dhash || undefined,
+          taken_at: meta.taken_at,
+          taken_at_source: meta.taken_at_source,
+          gps_lat: meta.gps_lat ?? undefined,
+          gps_lng: meta.gps_lng ?? undefined,
+          // Where the photo was taken: EXIF wins, because it is the place the camera stood.
+          ...locationFields(meta, t.geo),
+          visibility: t.privateOnly ? "private" : "inherit",
+        },
       });
       updateTask(id, { status: "done" });
       files.delete(id);

@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { recomputeVisibility } from "@/lib/server-fns";
+import { ensureAlbumAccess } from "@/lib/share-fns";
 import { optimistic, rollback, snapshot } from "@/lib/optimistic";
 import { TYPE_LABEL } from "@/lib/format";
 import VisibilityPicker from "@/components/albums/VisibilityPicker";
@@ -72,6 +73,8 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent, init
           (album.allowed_emails || []).join() !== payload.allowed_emails.join() ||
           (album.allowed_circle_ids || []).join() !== payload.allowed_circle_ids.join();
         if (sharingChanged) await recomputeVisibility({ data: { albumId: album.id } });
+        // A moved sub-album inherits from its new parent, so the access rows are recomputed.
+        if (album.parent_album_id !== (parent?.id || null)) await ensureAlbumAccess({ data: { albumId: album.id } });
         toast("האלבום עודכן");
       } else {
         const draft = { ...payload, parent_album_id: parent?.id || null, id: `temp-${Date.now()}`, photo_count: 0 };
@@ -80,6 +83,7 @@ export default function AlbumFormSheet({ open, onOpenChange, album, parent, init
           rollback(qc, before);
           throw error;
         });
+        await ensureAlbumAccess({ data: { albumId: created.id } });
         await recomputeVisibility({ data: { albumId: created.id } });
         toast(`האלבום "${created.name}" נוצר`);
         // A form opened from the map stays on the map: the new pin appears right there.

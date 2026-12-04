@@ -1,0 +1,73 @@
+{
+  "name": "AlbumGrant",
+  "type": "object",
+  "properties": {
+    "album_id": {
+      "type": "string"
+    },
+    "principal_type": {
+      "type": "string",
+      "enum": [
+        "user",
+        "group"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "principal_id": {
+      "type": "string",
+      "description": "A user id for a user grant, a group id for a group grant"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "contributor",
+        "viewer"
+      ],
+      "enumColors": [
+        "red",
+        "green",
+        "gray"
+      ]
+    },
+    "granted_by": {
+      "type": "string",
+      "description": "User id of whoever made the grant"
+    },
+    "album_owner_id": {
+      "type": "string",
+      "description": "Set by the server: the album's owner, so the fan-out never has to read the album"
+    }
+  },
+  "required": [
+    "album_id",
+    "principal_type",
+    "principal_id",
+    "role"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
