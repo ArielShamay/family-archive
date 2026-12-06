@@ -1,9 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
-import { albumMetaFor, applyMediaVisibility, listAll, recomputeTree, refreshStats } from "@/lib/archive.server";
+import { albumMetaFor, applyMediaVisibility, listAll, refreshStats } from "@/lib/archive.server";
 import { dropAlbum, dropUser } from "@/lib/access-fanout.server";
-import { normEmails } from "@/lib/visibility";
 import { displayName, emailsById, hasUnread, notify } from "@/lib/notify.server";
 import { ISRAEL_BIAS, PHOTON_REVERSE_URL, PHOTON_SEARCH_URL } from "@/lib/mapConfig";
 
@@ -527,82 +526,6 @@ export const getAlbumMeta = createServerFn({ method: "POST" })
     const base = context.getBase44();
     const albums = (await base.entities.Album.filter({ id: { $in: data.albumIds } }, { limit: 80 })).items;
     return { meta: await albumMetaFor(base, albums) };
-  });
-
-// ---------- Legacy circles: no longer part of any access decision ----------
-// Sharing is grants and groups now, so these three helpers only clean up old rows.
-
-const circleInput = z.object({
-  id: z.string().max(64).optional(),
-  name: z.string().trim().min(1).max(60),
-  member_emails: z.array(z.string().email().max(200)).max(200),
-});
-
-export const saveCircle = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .inputValidator(circleInput)
-  .handler(async ({ data, context }) => {
-    const base = context.getBase44();
-    const payload = { name: data.name, member_emails: normEmails(data.member_emails) };
-    if (!data.id) return base.entities.Circle.create(payload);
-    const circle = await base.entities.Circle.get(data.id).catch(() => null);
-    if (!circle || circle.created_by_id !== context.user.id) throw forbidden();
-    return base.entities.Circle.update(data.id, payload);
-  });
-
-export const deleteCircle = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .inputValidator(z.object({ id: z.string().max(64) }))
-  .handler(async ({ data, context }) => {
-    const base = context.getBase44();
-    const circle = await base.entities.Circle.get(data.id).catch(() => null);
-    if (!circle || circle.created_by_id !== context.user.id) throw forbidden();
-    await base.entities.Circle.delete(data.id);
-    return { ok: true };
-  });
-
-// How many shares use this circle, so the app can offer to update them.
-export const circleUsage = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .inputValidator(z.object({ id: z.string().max(64) }))
-  .handler(async ({ data, context }) => {
-    const base = context.getBase44();
-    // Read as the caller: a circle you do not own is invisible, so its usage stays private.
-    const mine = await base.entities.Circle.get(data.id).catch(() => null);
-    if (!mine) throw forbidden();
-    const [albums, media] = await Promise.all([
-      base.entities.Album.count({ allowed_circle_ids: data.id }),
-      base.entities.MediaItem.count({ allowed_circle_ids: data.id }),
-    ]);
-    return { albums, media, total: albums + media };
-  });
-
-// Rewrites every share that uses the circle with its current members.
-export const applyCircle = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .inputValidator(z.object({ id: z.string().max(64), previous_emails: z.array(z.string().max(200)).max(200).optional() }))
-  .handler(async ({ data, context }) => {
-    const sr = context.getBase44().asServiceRole;
-    const circle = await sr.entities.Circle.get(data.id).catch(() => null);
-    if (!circle || circle.created_by_id !== context.user.id) throw forbidden();
-    const next = normEmails(circle.member_emails);
-    const prev = normEmails(data.previous_emails || []);
-    const merged = (rec) => normEmails([...next, ...normEmails(rec.allowed_emails).filter((e) => !prev.includes(e))]);
-
-    const albums = await listAll(sr.entities.Album, { allowed_circle_ids: data.id });
-    const media = await listAll(sr.entities.MediaItem, { allowed_circle_ids: data.id });
-    const albumPatch = albums.map((a) => ({ id: a.id, allowed_emails: merged(a) }));
-    const mediaPatch = media.map((m) => ({ id: m.id, allowed_emails: merged(m) }));
-    for (let i = 0; i < albumPatch.length; i += 500) await sr.entities.Album.bulkUpdate(albumPatch.slice(i, i + 500));
-    for (let i = 0; i < mediaPatch.length; i += 500) await sr.entities.MediaItem.bulkUpdate(mediaPatch.slice(i, i + 500));
-
-    for (const a of albums) await recomputeTree(sr, a.id);
-    if (media.length) {
-      const fresh = await listAll(sr.entities.MediaItem, { allowed_circle_ids: data.id });
-      await applyMediaVisibility(sr, fresh);
-      await refreshStats(sr, [...new Set(fresh.map((m) => m.album_id))]);
-    }
-    return { albums: albums.length, media: media.length };
   });
 
 // ---------- Duplicate finder ----------
